@@ -40,6 +40,13 @@ import gzip
 import shutil
 import processing
 import urllib.request
+import urllib.error
+import urllib.parse
+import json
+import math
+import uuid
+import tempfile
+from osgeo import gdal
 from qgis.PyQt.QtGui import QIcon
 
 class DEMdownloader(QgsProcessingAlgorithm):
@@ -65,13 +72,13 @@ class DEMdownloader(QgsProcessingAlgorithm):
         return 'relief'
 
     def tags(self):
-        return 'GeoOne,dem,dsm,dtm,mde,mdt,baixar,srtm,fabdem,anadem,copernicus,opentopography,topography,topografia,open,download,mds,terreno,relevo,elevation,height,elevação'.split(',')
+        return 'GeoOne,gem15,gem-15,google,stac,cog,dem,dsm,dtm,mde,mdt,baixar,srtm,fabdem,anadem,copernicus,opentopography,topography,topografia,open,download,mds,terreno,relevo,elevation,height,elevação'.split(',')
 
     def icon(self):
         return QIcon(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'images/contours.png'))
 
-    txt_en = '''A tool that streamlines the download of Digital Elevation Models (DEMs), allowing the user to define the area of interest directly in QGIS. It supports access to FABDEM and other modern DEMs, automatically generating the exact clipped extent for immediate use in your projects.'''
-    txt_pt = '''Ferramenta que simplifica o download de Modelos Digitais de Elevação (MDE), permitindo ao usuário definir a área de interesse diretamente no QGIS. Suporta o acesso ao FABDEM e a outros MDEs modernos, gerando automaticamente o recorte exato da extensão selecionada para uso imediato em seus projetos.'''
+    txt_en = '''A tool that streamlines the download of Digital Elevation Models (DEMs), allowing the user to define the area of interest directly in QGIS. It supports access to FABDEM and other modern DEMs, automatically generating the exact clipped extent for immediate use in your projects. GEM-15 provides DTM, single-band DSM and original multiband DSM at 15 m in a local UTM CRS (EGM96 heights).'''
+    txt_pt = '''Ferramenta que simplifica o download de Modelos Digitais de Elevação (MDE), permitindo ao usuário definir a área de interesse diretamente no QGIS. Suporta o acesso ao FABDEM e a outros MDEs modernos, gerando automaticamente o recorte exato da extensão selecionada para uso imediato em seus projetos. O GEM-15 oferece MDT, MDS de uma banda e MDS multibanda original, a 15 m em UTM local (altitudes EGM96).'''
     figure = 'images/tutorial/relief_download.jpg'
 
     def shortHelpString(self):
@@ -102,7 +109,10 @@ class DEMdownloader(QgsProcessingAlgorithm):
                'Copernicus DEM GLO-30 - Global - 1 arc sec',
                'FABDEM - Global - 1 arc sec',
                'ANADEM - South America - 1 arc sec',
-               'GMTED2010 - Global - 30 arc sec'
+               'GMTED2010 - Global - 30 arc sec',
+               'Google GEM-15 - DTM - 15 m',
+               'Google GEM-15 - DSM - 15 m (1 band)',
+               'Google GEM-15 - DSM - 15 m (5 bands)'
                ]
 
     def initAlgorithm(self, config=None):
@@ -158,6 +168,12 @@ class DEMdownloader(QgsProcessingAlgorithm):
         )
 
     def processAlgorithm(self, parameters, context, feedback):
+
+        self.CAMINHO = None
+        self.CARREGAR = False
+        mde = self.parameterAsEnum(parameters, self.DATASET, context)
+        if mde in (5, 6, 7):
+            return self.download_gem15(parameters, context, feedback, mde)
 
         extensao = self.parameterAsExtent(
         parameters,
@@ -362,6 +378,184 @@ class DEMdownloader(QgsProcessingAlgorithm):
         return {self.OUTPUT: Output}
 
     
+    # GEM-15: STAC addressing and COG access. Reference implementation:
+    # GEM-15 Elevation Downloader, Pedro Branco (GPL-2.0 or later),
+    # https://github.com/ColdLabs/qgis-gem15-elevation
+    GEM15_ROOT = ('https://storage.googleapis.com/climate-and-sustainability/'
+                  'gem-15/stac/gem-15')
+
+    @classmethod
+    def gem15_item_url(cls, lon, lat):
+        def number(n, group=False):
+            return ('m' + str(-n)) if n < 0 else (('p' if group else '') + str(n))
+        cell = 'w' + number(lon) + 's' + number(lat)
+        group = number(lat // 10 * 10, True) + '_' + number(lon // 10 * 10, True)
+        return f'{cls.GEM15_ROOT}/{group}/{cell}/{cell}.json'
+
+    def download_gem15(self, parameters, context, feedback, mde):
+        extent = self.parameterAsExtent(parameters, self.EXTENT, context,
+                                        QgsCoordinateReferenceSystem('EPSG:4326'))
+        west, south, east, north = (extent.xMinimum(), extent.yMinimum(),
+                                    extent.xMaximum(), extent.yMaximum())
+        if not all(math.isfinite(v) for v in (west, south, east, north)) or not (
+                -180 <= west < east <= 180 and -90 <= south < north <= 90):
+            raise QgsProcessingException(self.tr('Invalid extent or antimeridian crossing.',
+                                                  'Extensão inválida ou cruzamento do antimeridiano.'))
+        cells = [(x, y) for y in range(max(-60, math.floor(south)), min(84, math.ceil(north)))
+                 for x in range(math.floor(west), math.ceil(east))]
+        if not cells:
+            raise QgsProcessingException(self.tr('Outside GEM-15 coverage.', 'Fora da cobertura GEM-15.'))
+        if len(cells) > 4:
+            raise QgsProcessingException(self.tr('Define a smaller extent on the map!',
+                                                  'Defina uma extensão menor no mapa!'))
+        output = self.parameterAsFileOutput(parameters, self.OUTPUT, context)
+        self.CARREGAR = self.parameterAsBool(parameters, self.OPEN, context)
+        self.simbologia = self.parameterAsEnum(parameters, self.STYLE, context)
+        self.datasetName = self.dataset[mde]
+        asset_key = 'dtm' if mde == 5 else 'dsm'
+        expected = 5 if mde == 7 else 1
+        records = []
+        for i, (lon, lat) in enumerate(cells):
+            if feedback.isCanceled():
+                return {}
+            item_url = self.gem15_item_url(lon, lat)
+            feedback.pushInfo(f'[{i+1}/{len(cells)}] STAC: {item_url}')
+            try:
+                with urllib.request.urlopen(item_url, timeout=30) as response:
+                    item = json.load(response)
+                asset = item['assets'][asset_key]
+                url = urllib.parse.urljoin(item_url, asset['href'])
+                if url.startswith('gs://'):
+                    url = 'https://storage.googleapis.com/' + url[5:]
+                if not url.startswith('https://'):
+                    raise ValueError('Expected HTTPS COG URL')
+                epsg = int(item['properties']['proj:epsg'])
+                records.append((lon, lat, url, epsg, asset))
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    feedback.reportError(self.tr('No coverage: ', 'Sem cobertura: ') + item_url)
+                    continue
+                raise QgsProcessingException(f'STAC HTTP {exc.code}: {item_url}') from exc
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise QgsProcessingException(f'STAC: {item_url}: {exc}') from exc
+            feedback.setProgress(10 * (i+1) / len(cells))
+        if not records:
+            raise QgsProcessingException(self.tr('No GEM-15 raster found!', 'Nenhum raster GEM-15 encontrado!'))
+        # Use the native UTM CRS of the cell closest to the extent centre.
+        cx, cy = (west + east)/2, (south + north)/2
+        central = min(records, key=lambda r: (r[0]+0.5-cx)**2 + (r[1]+0.5-cy)**2)
+        dst = QgsCoordinateReferenceSystem(f'EPSG:{central[3]}')
+        if not dst.isValid() or dst.isGeographic():
+            raise QgsProcessingException('Invalid GEM-15 UTM CRS')
+        feedback.pushInfo(f'GEM-15: {dst.authid()}, 15 m; EGM96; {expected} band(s)')
+        config = {'GDAL_DISABLE_READDIR_ON_OPEN': 'EMPTY_DIR',
+                  'GDAL_HTTP_MERGE_CONSECUTIVE_RANGES': 'YES',
+                  'GDAL_HTTP_MAX_RETRY': '2', 'GDAL_HTTP_RETRY_DELAY': '1',
+                  'GDAL_HTTP_TIMEOUT': '60'}
+        old = {k: gdal.GetThreadLocalConfigOption(k, None) for k in config}
+        vrts, sources = [], []
+        descriptions = None
+        out = src = vrt = band = None
+        tmp = None
+        def callback(complete, message, data):
+            feedback.setProgress(20 + 79 * complete)
+            return 0 if feedback.isCanceled() else 1
+        try:
+            for k, v in config.items():
+                gdal.SetThreadLocalConfigOption(k, v)
+            for lon, lat, url, epsg, asset in records:
+                if feedback.isCanceled():
+                    return {}
+                src = gdal.Open('/vsicurl/' + url, gdal.GA_ReadOnly)
+                if src is None or src.RasterCount != (1 if mde == 5 else 5):
+                    raise RuntimeError('Unexpected GEM-15 band count: ' + url)
+                # Preserve source order. Never infer percentile positions from
+                # the Earth Engine catalog (its order may differ from the COG).
+                stac_bands = asset.get('raster:bands') or asset.get('eo:bands') or asset.get('bands') or []
+                names = []
+                for j in range(1, expected+1):
+                    band = src.GetRasterBand(j)
+                    name = band.GetDescription()
+                    if not name and len(stac_bands) >= j:
+                        name = stac_bands[j-1].get('name') or stac_bands[j-1].get('description')
+                    names.append(name or ('dtm' if mde == 5 else 'dsm' if j == 1 else ''))
+                    band = None
+                if descriptions is None:
+                    descriptions = names
+                elif any(a and b and a != b for a, b in zip(descriptions, names)):
+                    raise RuntimeError('Inconsistent GEM-15 band descriptions: ' + url)
+                else:
+                    descriptions = [a or b for a, b in zip(descriptions, names)]
+                path = '/vsimem/lftools_gem15_' + uuid.uuid4().hex + '.vrt'
+                vrts.append(path)
+                vrt = gdal.BuildVRT(path, [src], bandList=list(range(1, expected+1)))
+                if vrt is None:
+                    raise RuntimeError(gdal.GetLastErrorMsg())
+                vrt = None
+                src = None
+                sources.append(path)
+            # Write to a temporary sibling file; publish only after success.
+            fd, tmp = tempfile.mkstemp(prefix='gem15_', suffix='.tif',
+                                       dir=os.path.dirname(os.path.abspath(output)))
+            os.close(fd)
+            os.remove(tmp)
+            out = gdal.Warp(tmp, sources, options=gdal.WarpOptions(
+                format='GTiff', dstSRS=dst.authid(),
+                outputBounds=(west, south, east, north), outputBoundsSRS='EPSG:4326',
+                xRes=15, yRes=15, targetAlignedPixels=True,
+                resampleAlg='near', dstNodata=float('nan'),
+                outputType=gdal.GDT_Float32, multithread=False,
+                # Treat NoData independently for each statistical band.
+                warpOptions=['UNIFIED_SRC_NODATA=NO'],
+                creationOptions=['COMPRESS=DEFLATE', 'PREDICTOR=3', 'TILED=YES', 'BIGTIFF=IF_SAFER'],
+                callback=callback))
+            if feedback.isCanceled():
+                return {}
+            if out is None or out.RasterCount != expected:
+                raise RuntimeError(gdal.GetLastErrorMsg() or 'Unexpected output band count')
+            out.SetMetadataItem('SOURCE', 'Google GEM-15 (experimental)')
+            out.SetMetadataItem('ATTRIBUTION', 'This dataset is produced by Google')
+            out.SetMetadataItem('LICENSE', 'CC BY 4.0')
+            out.SetMetadataItem('VERTICAL_DATUM', 'EGM96 (EPSG:5773)')
+            out.SetMetadataItem('DOI', '10.31223/X55N75')
+            out.SetMetadataItem('SOURCE_URLS', '\n'.join(r[2] for r in records))
+            out.SetMetadataItem('RESAMPLING', 'Nearest neighbour')
+            for j, name in enumerate(descriptions, 1):
+                band = out.GetRasterBand(j)
+                if name:
+                    band.SetDescription(name)
+                band.SetUnitType('m')
+                band = None
+            out.FlushCache()
+            out = None
+            if feedback.isCanceled():
+                return {}
+            os.replace(tmp, output)
+            tmp = None
+        except (RuntimeError, OSError, ValueError) as exc:
+            if feedback.isCanceled():
+                return {}
+            raise QgsProcessingException(f'GEM-15: {exc}') from exc
+        finally:
+            band = out = vrt = src = None
+            for path in vrts:
+                gdal.Unlink(path)
+            for k, v in old.items():
+                gdal.SetThreadLocalConfigOption(k, v)
+            if tmp:
+                for path in (tmp, tmp + '.aux.xml'):
+                    try:
+                        os.remove(path)
+                    except OSError:
+                        pass
+        if mde == 7 and self.simbologia == 0:
+            feedback.pushInfo(self.tr('Multiband raster: select a band for display in QGIS.',
+                                      'Raster multibanda: selecione uma banda para visualização no QGIS.'))
+        self.CAMINHO = output
+        feedback.setProgress(100)
+        feedback.pushInfo(self.tr('Operation completed successfully!', 'Operação finalizada com sucesso!'))
+        return {self.OUTPUT: output}
+
     def srtm_tile_name(self, tile):
         return f"{tile}.hgt.gz"
 
@@ -394,10 +588,13 @@ class DEMdownloader(QgsProcessingAlgorithm):
 
     
     def postProcessAlgorithm(self, context, feedback):
-        if self.CARREGAR:
+        if self.CARREGAR and self.CAMINHO and not feedback.isCanceled():
             rlayer = QgsRasterLayer(self.CAMINHO, self.datasetName)
             QgsProject.instance().addMapLayer(rlayer)
             
+            if rlayer.bandCount() > 1 and self.datasetName == self.dataset[7]:
+                from qgis.core import QgsSingleBandGrayRenderer
+                rlayer.setRenderer(QgsSingleBandGrayRenderer(rlayer.dataProvider(), 1))
             if self.simbologia !=0:
                 params = { 'LAYER' : rlayer, 'STYLE_POINT' : 0, 'STYLE_LINE' : 0, 'STYLE_POLYGON' : 0, 'STYLE_RASTER': self.simbologia}
                 processing.run("lftools:magicstyles", params)
