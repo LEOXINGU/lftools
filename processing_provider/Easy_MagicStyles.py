@@ -195,7 +195,7 @@ Transforme pontos, linhas, polígonos e rasters em representações visuais pron
                 4: 'camera_prof_leandro',
                 5: 'spot_elevation_prof_leandro'
             },
-            QgsWkbTypes.GeometryType.LineGeometry: {
+            Qgis.GeometryType.Line: {
                 1: 'cotagem_prof_leandro',
                 2: 'contours_prof_leandro',
                 3: 'dist_azim_linha_prof_leandro',
@@ -326,7 +326,7 @@ Transforme pontos, linhas, polígonos e rasters em representações visuais pron
                     ATT = self.detectar_campo(camada, feedback=feedback)
                     estilo_selec = self.prepare_temp_qml(estilo_selec, ['[COTA]'], [ATT])
 
-        elif tipo_geom == QgsWkbTypes.GeometryType.LineGeometry:
+        elif tipo_geom == Qgis.GeometryType.Line:
             if estilo_linha == 0:
                 raise QgsProcessingException(self.tr('Select a Line Layer Style!', 'Selecione um estilo para camada de linhas!'))
             else:
