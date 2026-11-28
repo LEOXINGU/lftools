@@ -24,7 +24,6 @@ from qgis.core import (
     QgsProcessingParameterRasterDestination,
     QgsProcessingParameterRasterLayer,
     QgsProcessingUtils,
-    QgsWkbTypes,
 )
 
 import processing
@@ -539,7 +538,7 @@ Documentação do GRASS GIS: <a href="https://grass.osgeo.org/grass-stable/manua
             self.DRAINAGE_VECTOR,
             context,
             fields,
-            QgsWkbTypes.Type.LineString,
+            Qgis.WkbType.LineString,
             dem_layer.crs(),
         )
         if sink is None:
