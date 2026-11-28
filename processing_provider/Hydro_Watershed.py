@@ -34,7 +34,6 @@ from qgis.core import (
     QgsProcessingParameterRasterDestination,
     QgsProcessingParameterRasterLayer,
     QgsProcessingUtils,
-    QgsWkbTypes,
 )
 
 import processing
@@ -657,7 +656,7 @@ Documentação do GRASS GIS: <a href="https://grass.osgeo.org/grass-stable/manua
             self.DRAINAGE_VECTOR,
             context,
             fields,
-            QgsWkbTypes.Type.LineString,
+            Qgis.WkbType.LineString,
             dem_layer.crs(),
         )
         if drainage_sink is None:
@@ -1089,7 +1088,7 @@ Documentação do GRASS GIS: <a href="https://grass.osgeo.org/grass-stable/manua
             self.OUTLET_POINTS,
             context,
             fields,
-            QgsWkbTypes.Type.Point,
+            Qgis.WkbType.Point,
             crs,
         )
         if sink is None:
@@ -1206,7 +1205,7 @@ Documentação do GRASS GIS: <a href="https://grass.osgeo.org/grass-stable/manua
             self.BASIN_VECTOR,
             context,
             fields,
-            QgsWkbTypes.Type.MultiPolygon,
+            Qgis.WkbType.MultiPolygon,
             crs,
         )
         if sink is None:
