@@ -2535,4 +2535,14 @@ El parámetro SRC opcional se utiliza para definir el SRC proyectado de los cál
 'The terminal point is set to the origin. A zero adjusted closure does not establish positional accuracy. Angular misclosure cannot be evaluated without independent angular observations.': {'es': 'El punto final se fija en el punto inicial. Un cierre compensado nulo no demuestra la exactitud posicional. No es posible evaluar el error de cierre angular sin observaciones angulares independientes.'},
 'Could not style output: {}.': {'es': 'No se pudo aplicar el estilo a la salida: {}.'},
 
+# DEM Downloader - GEM-15
+'Temperature': {'es': 'Temperatura'},
+'Decompressing file': {'es': 'Descomprimiendo archivo'},
+'Invalid extent or antimeridian crossing.': {'es': 'Extensión no válida o cruce del antimeridiano.'},
+'Outside GEM-15 coverage.': {'es': 'Fuera de la cobertura de GEM-15.'},
+'No coverage: ': {'es': 'Sin cobertura: '},
+'No GEM-15 raster found!': {'es': '¡No se encontró ningún ráster GEM-15!'},
+'Multiband raster: select a band for display in QGIS.': {'es': 'Ráster multibanda: seleccione una banda para visualizar en QGIS.'},
+'A tool that streamlines the download of Digital Elevation Models (DEMs), allowing the user to define the area of interest directly in QGIS. It supports access to FABDEM and other modern DEMs, automatically generating the exact clipped extent for immediate use in your projects. GEM-15 provides DTM, single-band DSM and original multiband DSM at 15 m in a local UTM CRS (EGM96 heights).': {'es': 'Herramienta que simplifica la descarga de modelos digitales de elevación (MDE), permitiendo al usuario definir el área de interés directamente en QGIS. Admite el acceso a FABDEM y otros MDE modernos, generando automáticamente el recorte exacto de la extensión seleccionada para su uso inmediato en los proyectos. GEM-15 ofrece MDT, MDS de una banda y MDS multibanda original, a 15 m en un SRC UTM local (altitudes EGM96).'},
+
 }
