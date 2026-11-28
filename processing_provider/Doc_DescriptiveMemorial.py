@@ -34,7 +34,7 @@ from qgis.core import (Qgis,
                        QgsVariantUtils,
                        QgsProcessingParameterFileDestination,
                        QgsApplication)
-from processing.algs.qgis.QgisAlgorithm import QgisAlgorithm
+from qgis.core import QgsProcessingAlgorithm
 from math import atan, pi, sqrt, floor
 import math
 from lftools.geocapt.imgs import Imgs, img2html_resized, lftools_logo
@@ -56,7 +56,7 @@ from lftools.geocapt.topogeo import (str2HTML,
 import os
 from qgis.PyQt.QtGui import QIcon
 
-class DescriptiveMemorial(QgisAlgorithm):
+class DescriptiveMemorial(QgsProcessingAlgorithm):
     """
     This algorithm takes three vector layers (point, line, and polygon)
     that define a specific ownership and creates an HTML file with the
