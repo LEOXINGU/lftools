@@ -41,7 +41,8 @@ from lftools.geocapt.cartography import simbologiaPontos3D
 from lftools.translations.translate import translate
 import os, re
 import processing
-from math import pi
+from math import isfinite, pi
+from struct import error as StructError
 from qgis.PyQt.QtGui import QIcon
 
 
@@ -73,8 +74,8 @@ class ImportPhotos(QgsProcessingAlgorithm):
     def icon(self):
         return QIcon(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'images/reamb_camera.png'))
 
-    txt_en = 'Imports photos with geotag to a Point Layer.'
-    txt_pt = 'Importa fotos com geotag para uma camada de pontos.'
+    txt_en = 'Imports geotagged photos (JPEG, TIFF, and DNG, including drone RAW files) into a 3D point layer. Reads altitude, azimuth, and, for compatible DJI images, yaw, pitch, and roll.'
+    txt_pt = 'Importa fotos georreferenciadas (JPEG, TIFF e DNG, incluindo RAW de drones) para uma camada de pontos 3D. Lê altitude, azimute e, em imagens DJI compatíveis, yaw, pitch e roll.'
     figure = 'images/tutorial/reamb_geotag.jpg'
 
     def shortHelpString(self):
@@ -173,9 +174,8 @@ class ImportPhotos(QgsProcessingAlgorithm):
                 "The Pillow library (PIL) is required for this tool and could not be loaded automatically."
             )
 
-        from PIL import TiffTags, ExifTags
-        from PIL.TiffTags import TAGS
-        from PIL.TiffImagePlugin import ImageFileDirectory_v2
+        from PIL import TiffTags
+        from PIL.TiffImagePlugin import IFDRational, ImageFileDirectory_v2
         ImageFileDirectory_v2._load_dispatch[13] = ImageFileDirectory_v2._load_dispatch[TiffTags.LONG]
 
         pasta = self.parameterAsFile(
@@ -229,46 +229,45 @@ class ImportPhotos(QgsProcessingAlgorithm):
         if os.path.isdir(fotos_nao_geo):
             copy_ngeo = True
 
+        def numero_gps(valor):
+            if isinstance(valor, bool) or not isinstance(valor, (int, float, IFDRational)):
+                raise ValueError
+            if isinstance(valor, IFDRational) and valor.denominator <= 0:
+                raise ValueError
+            numero = float(valor)
+            if not isfinite(numero):
+                raise ValueError
+            return numero
+
         # Funcao para transformar os dados do EXIF em coordenadas em graus decimais
-        def coordenadas(exif):
-            try:
-                ref_lat = exif['GPSInfo'][1][0]
-                ref_lon = exif['GPSInfo'][3][0]
-                sinal_lat, sinal_lon = 0, 0
-                if ref_lat == 'S':
-                    sinal_lat = -1
-                elif ref_lat == 'N':
-                    sinal_lat = 1
-                if ref_lon == 'W':
-                    sinal_lon = -1
-                elif ref_lon == 'E':
-                    sinal_lon = 1
+        def coordenada(valores, ref, positiva, negativa, limite):
+            if isinstance(ref, bytes):
+                ref = ref.decode('ascii')
+            if not isinstance(ref, str):
+                raise ValueError
+            ref = ref.rstrip('\x00').upper()
+            if ref not in (positiva, negativa):
+                raise ValueError
+            if not isinstance(valores, (tuple, list)) or len(valores) != 3:
+                raise ValueError
+            graus, minutos, segundos = (numero_gps(valor) for valor in valores)
+            if not (0 <= graus <= limite and 0 <= minutos < 60 and 0 <= segundos < 60):
+                raise ValueError
+            decimal = graus + minutos / 60 + segundos / 3600
+            if decimal > limite or (graus == limite and (minutos or segundos)):
+                raise ValueError
+            return -decimal if ref == negativa else decimal
 
-                try:
-                    grausLat,grausLon = exif['GPSInfo'][2][0][0], exif['GPSInfo'][4][0][0]
-                    minLat, minLon = exif['GPSInfo'][2][1][0], exif['GPSInfo'][4][1][0]
-                    segLat = exif['GPSInfo'][2][2][0]/float(exif['GPSInfo'][2][2][1])
-                    segLon = exif['GPSInfo'][4][2][0]/float(exif['GPSInfo'][4][2][1])
-                except Exception:
-                    grausLat,grausLon = exif['GPSInfo'][2][0], exif['GPSInfo'][4][0]
-                    minLat, minLon = exif['GPSInfo'][2][1], exif['GPSInfo'][4][1]
-                    segLat = exif['GPSInfo'][2][2]
-                    segLon = exif['GPSInfo'][4][2]
-                if sinal_lat!=0 and sinal_lon!=0:
-                    lat = sinal_lat*(float(grausLat)+minLat/60.0+segLat/3600.0)
-                    lon = sinal_lon*(float(grausLon)+minLon/60.0+segLon/3600.0)
-                return lat, lon
-            except Exception:
-                return 0,0
-
-        # Funcao para pegar Azimute
-        def azimute(exif):
-            Az = exif['GPSInfo'][17]
-            if isinstance(Az, tuple):
-                Az = Az[0]/float(Az[1])
-                return Az
-            else:
-                return Az
+        def altitude_gps(gps):
+            ref = gps.get(5, 0)
+            if isinstance(ref, bytes) and len(ref) == 1:
+                ref = ref[0]
+            if type(ref) is not int or ref not in (0, 1):
+                raise ValueError
+            if 6 not in gps:
+                return None
+            altitude = numero_gps(gps[6])
+            return -abs(altitude) if ref == 1 else altitude
 
         # Funcao para gerar o padrao data-hora
         def data_hora(texto):
@@ -283,10 +282,6 @@ class ImportPhotos(QgsProcessingAlgorithm):
             data_hora = str(datetime.datetime(ano, mes, dia, hora, minuto, segundo))
             return data_hora
         
-        # Mensagem de erro
-        def erro_msg(arquivo):
-            return self.tr('The file "{}" has no geotag!'.format(arquivo), 'A imagem "{}" não possui geotag!'.format(arquivo)) 
-
         # Criando Output
         crs = QgsCoordinateReferenceSystem('EPSG:4326')
         fields = QgsFields()
@@ -321,157 +316,72 @@ class ImportPhotos(QgsProcessingAlgorithm):
         Percent = 100.0/tam if tam!=0 else 0
 
         for index, filepath in enumerate(lista):
-            
-            if (filepath).lower().endswith(('.jpg', '.jpeg')):
-                caminho, arquivo = os.path.split(filepath)
-                
-                try:
-                    img = Image.open(os.path.join(caminho,arquivo))
-                    if img._getexif():
-                        exif = {
-                            ExifTags.TAGS[k]: v
-                            for k, v in img._getexif().items()
-                            if k in ExifTags.TAGS
-                        }
+            arquivo = os.path.basename(filepath)
+            jpeg = filepath.lower().endswith(('.jpg', '.jpeg'))
+            try:
+                with Image.open(filepath) as img:
+                    # JPEG inclui os campos do sub-IFD EXIF no retorno de _getexif().
+                    if img.format == 'JPEG':
+                        exif = img._getexif() or {}
+                        gps = exif.get(34853, {})
                     else:
-                        exif = {}
-                    lon, lat = 0, 0
-                    Az = None
-                    date_time = None
-                    altitude = None
-                    img.close()
-                except Exception:
-                    lon = 0
-                    exif = {}
-                if 'GPSInfo' in exif:
-                    lat, lon = coordenadas(exif)
-                    if lat != 0:
-                        if 17 in exif['GPSInfo']:
-                            Az = float(azimute(exif))
-                        if 6 in exif['GPSInfo']:
-                            try:
-                                altitude = float(exif['GPSInfo'][6][0])/exif['GPSInfo'][6][1]
-                            except Exception:
-                                altitude = float(exif['GPSInfo'][6])
-                if 'DateTimeOriginal' in exif:
-                    date_time = data_hora(exif['DateTimeOriginal'])
-                elif 'DateTime' in exif:
-                    date_time = data_hora(exif['DateTime'])
-
-                if 'Make' in exif:
-                    fabricante = str(exif['Make'].replace('\x00', ''))
-                else:
-                    fabricante = ''
-
-                if 'Model' in exif:
-                    modelo = str(exif['Model'].replace('\x00', ''))
-                else:
-                    modelo = ''
-
-                if lon != 0:
-                    if YPR:
-                        FlightYaw, FlightPitch, FlightRoll, GimbalYaw, GimbalPitch, GimbalRoll = self.extract_dji_orientation(filepath)
-                    if not CalcAz:
-                        feature = QgsFeature(fields)
-                        feature.setGeometry(QgsGeometry(QgsPoint(lon, lat, altitude if altitude is not None else 0)))
-                        att = [arquivo, lon, lat, altitude, Az, date_time, filepath, fabricante, modelo]
-                        if YPR:
-                            att[4] = FlightYaw
-                            att += [FlightYaw, FlightPitch, FlightRoll, GimbalYaw, GimbalPitch, GimbalRoll]
-                        feature.setAttributes(att)
-                        sink.addFeature(feature, QgsFeatureSink.Flag.FastInsert)
-                    else:
-                        if YPR:
-                            Atributos += [[arquivo, lon, lat, altitude, Az, date_time, filepath, fabricante, modelo, FlightYaw, FlightPitch, FlightRoll, GimbalYaw, GimbalPitch, GimbalRoll]]
-                        else:
-                            Atributos += [[arquivo, lon, lat, altitude, Az, date_time, filepath, fabricante, modelo]]
-                else:
-                    feedback.reportError(erro_msg(arquivo))
-                    if copy_ngeo:
-                        shutil.copy2(os.path.join(pasta, arquivo), os.path.join(fotos_nao_geo, arquivo))
-
-            elif (filepath).lower().endswith(('.tif', '.tiff', '.dng')):
-                caminho, arquivo = os.path.split(filepath)
-                img = Image.open(os.path.join(caminho,arquivo))
-
-                try:
-                    meta_dict = {TAGS[key] : img.tag[key] for key in img.tag_v2}
-                except Exception:
-                    exif = img.getexif()
-                    meta_dict = {}
-                    for tag_id, value in exif.items():
-                        tag_name = TAGS.get(tag_id)
-                        meta_dict[tag_name] = value
-
-                gps_offset = img.tag_v2.get(0x8825)
-                tags = {}
-                if gps_offset:
-                    ifh = b"II\x2A\x00\x08\x00\x00\x00" if img.tag_v2._endian == "<" else "MM\x00\x2A\x00\x00\x00\x08"
-                    info = ImageFileDirectory_v2(ifh)
-                    img.fp.seek(gps_offset)
-                    info.load(img.fp)
-                    gps_keys = ['GPSVersionID','GPSLatitudeRef','GPSLatitude','GPSLongitudeRef','GPSLongitude','GPSAltitudeRef','GPSAltitude','GPSTimeStamp','GPSSatellites','GPSStatus','GPSMeasureMode','GPSDOP','GPSSpeedRef','GPSSpeed','GPSTrackRef','GPSTrack','GPSImgDirectionRef','GPSImgDirection','GPSMapDatum','GPSDestLatitudeRef','GPSDestLatitude','GPSDestLongitudeRef','GPSDestLongitude','GPSDestBearingRef','GPSDestBearing','GPSDestDistanceRef','GPSDestDistance','GPSProcessingMethod','GPSAreaInformation','GPSDateStamp','GPSDifferential']
-                    for k, v in info.items():
-                        tags[gps_keys[k]] = str(v)
-                
-
-                lon, lat = 0, 0
+                        exif = img.getexif()
+                        gps = exif.get_ifd(34853)
+                    if not isinstance(gps, dict):
+                        raise ValueError
+                    lat = coordenada(gps[2], gps[1], 'N', 'S', 90)
+                    lon = coordenada(gps[4], gps[3], 'E', 'W', 180)
+                    altitude = altitude_gps(gps)
+                    data = exif.get(36867, exif.get(306))
+                    fabricante = str(exif.get(271, '')).replace('\x00', '')
+                    modelo = str(exif.get(272, '')).replace('\x00', '')
+            except (OSError, EOFError, Image.DecompressionBombError, SyntaxError, StructError,
+                    KeyError, IndexError, TypeError, ValueError, OverflowError, ZeroDivisionError):
+                feedback.reportError(self.tr(
+                    'The file "{}" has missing, invalid or unreadable GPS metadata.',
+                    'A imagem "{}" tem metadados GPS ausentes, inv?lidos ou ileg?veis.'
+                ).format(arquivo))
+                if copy_ngeo:
+                    try:
+                        shutil.copy2(filepath, os.path.join(fotos_nao_geo, arquivo))
+                    except OSError:
+                        feedback.reportError(self.tr(
+                            'Could not copy the file "{}".',
+                            'N?o foi poss?vel copiar a imagem "{}".'
+                        ).format(arquivo))
+            else:
                 Az = None
                 date_time = None
-                altitude = None
-
-                if 'GPSLatitudeRef' in tags:
-                    lat_ref = str(tags['GPSLatitudeRef'])
-                    lat = eval(str(tags['GPSLatitude']))
-                    lat = (-1 if lat_ref.upper() == 'S' else 1)*(lat[0] + lat[1]/60 + lat[2]/3600)
-                    lon_ref = str(tags['GPSLongitudeRef'])
-                    lon = eval(str(tags['GPSLongitude']))
-                    lon = (-1 if lon_ref.upper() == 'W' else 1)*(lon[0] + lon[1]/60 + lon[2]/3600)
-                    alt_ref = str(tags['GPSAltitudeRef'])
-                    altitude = eval(str(tags['GPSAltitude']))
+                metadados_invalidos = False
+                if jpeg and 17 in gps:
                     try:
-                        date_time = data_hora(meta_dict['DateTime'][0])
-                    except Exception:
-                        date_time = data_hora(meta_dict['DateTime'])
-                    if 'Make' in meta_dict:
-                        if isinstance(meta_dict['Make'], tuple):
-                            fabricante = str(meta_dict['Make'][0])
-                        else:
-                            fabricante = str(meta_dict['Make'])
-                    else:
-                        fabricante = ''
+                        Az = numero_gps(gps[17])
+                    except (ValueError, OverflowError):
+                        metadados_invalidos = True
+                if data is not None:
+                    try:
+                        date_time = data_hora(data)
+                    except (AttributeError, IndexError, TypeError, ValueError, OverflowError):
+                        metadados_invalidos = True
+                if metadados_invalidos:
+                    feedback.reportError(self.tr(
+                        'The file "{}" has invalid date or azimuth metadata.',
+                        'A imagem "{}" tem metadados de data ou azimute inv?lidos.'
+                    ).format(arquivo))
 
-                    if 'Model' in meta_dict:
-                        if isinstance(meta_dict['Model'], tuple):
-                            modelo = str(meta_dict['Model'][0])
-                        else:
-                            modelo = str(meta_dict['Model'])
-                    else:
-                        modelo = ''
-
-                    if lon != 0:
-                        if YPR:
-                            FlightYaw, FlightPitch, FlightRoll, GimbalYaw, GimbalPitch, GimbalRoll = self.extract_dji_orientation(filepath)
-                        if not CalcAz:
-                            feature = QgsFeature(fields)
-                            feature.setGeometry(QgsGeometry(QgsPoint(lon, lat, altitude if altitude is not None else 0)))
-                            att = [arquivo, lon, lat, altitude, Az, date_time, filepath, fabricante, modelo]
-                            if YPR:
-                                att += [FlightYaw, FlightPitch, FlightRoll, GimbalYaw, GimbalPitch, GimbalRoll]
-                            feature.setAttributes(att)
-                            sink.addFeature(feature, QgsFeatureSink.Flag.FastInsert)
-                        else:
-                            if YPR:
-                                Atributos += [[arquivo, lon, lat, altitude, Az, date_time, filepath, fabricante, modelo, FlightYaw, FlightPitch, FlightRoll, GimbalYaw, GimbalPitch, GimbalRoll]]
-                            else:
-                                Atributos += [[arquivo, lon, lat, altitude, Az, date_time, filepath, fabricante, modelo]]
-                    else:
-                        feedback.reportError(erro_msg(arquivo))
+                att = [arquivo, lon, lat, altitude, Az, date_time, filepath, fabricante, modelo]
+                if YPR:
+                    orientacao = self.extract_dji_orientation(filepath)
+                    if jpeg and not CalcAz:
+                        att[4] = orientacao[0]
+                    att.extend(orientacao)
+                if CalcAz:
+                    Atributos.append(att)
                 else:
-                    feedback.reportError(erro_msg(arquivo))
-                    if copy_ngeo:
-                        shutil.copy2(os.path.join(pasta, arquivo), os.path.join(fotos_nao_geo, arquivo))
-                img.close()
+                    feature = QgsFeature(fields)
+                    feature.setGeometry(QgsGeometry(QgsPoint(lon, lat, altitude if altitude is not None else 0)))
+                    feature.setAttributes(att)
+                    sink.addFeature(feature, QgsFeatureSink.Flag.FastInsert)
             if feedback.isCanceled():
                 break
             feedback.setProgress(int((index+1) * Percent))
@@ -479,12 +389,16 @@ class ImportPhotos(QgsProcessingAlgorithm):
 
         if CalcAz and len(Atributos) > 0:
             # Calcular azimutes
+            ultimo_azimute = None
             for k in range(len(Atributos)-1):
-                pntA = QgsPoint( float(Atributos[k][1]),  float(Atributos[k][2]))
-                pntB = QgsPoint( float(Atributos[k+1][1]),float(Atributos[k+1][2]))
-                Az = int(180*CalAZ(pntA, pntB)[0]/pi)
-                Atributos[k][4] = Az
-            Atributos[-1][4] = Az
+                pntA = QgsPoint(float(Atributos[k][1]), float(Atributos[k][2]))
+                pntB = QgsPoint(float(Atributos[k+1][1]), float(Atributos[k+1][2]))
+                angulo = CalAZ(pntA, pntB)[0]
+                if angulo is not None:
+                    ultimo_azimute = int(180*angulo/pi)
+                    Atributos[k][4] = ultimo_azimute
+            if ultimo_azimute is not None:
+                Atributos[-1][4] = ultimo_azimute
 
             # Criar feições
             for att in Atributos:
@@ -552,7 +466,7 @@ class ImportPhotos(QgsProcessingAlgorithm):
 
             return FlightYawDegree, FlightPitchDegree, FlightRollDegree, GimbalYawDegree, GimbalPitchDegree, GimbalRollDegree
 
-        except Exception as e:
+        except (OSError, ValueError):
             return None, None, None, None, None, None
         
 
