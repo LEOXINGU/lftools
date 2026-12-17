@@ -124,7 +124,7 @@ class Extent2UTMGrid(QgsProcessingAlgorithm):
                       <b><a href="https://github.com/cmweiss/geomag" target="_blank">Christopher Weiss: geomag Python package</a></b>
                       </p>
                       <p>
-                      <b><a href="https://www.ngdc.noaa.gov/geomag/geomag.shtml" target="_blank">NCEI Geomagnetic Modeling Team and British Geological Survey. 2019. World Magnetic Model 2020. NOAA National Centers for Environmental Information. doi: 10.25921/11v3-da71, 2020.</a></b>
+                      <b><a href="https://www.ngdc.noaa.gov/geomag/geomag.shtml" target="_blank">NOAA NCEI and British Geological Survey. World Magnetic Model (WMM2020, WMM2025).</a></b>
                       </p>
                     </div>'''
         return self.tr(self.txt_en, self.txt_pt) + footer
@@ -186,7 +186,7 @@ class Extent2UTMGrid(QgsProcessingAlgorithm):
             QgsProcessingParameterBoolean(
                 self.MD,
                 self.tr('Calculate Magnetic Declination (MD)', 'Calcular Declinação Magnética (DM)'),
-                defaultValue= True
+                defaultValue=geomag.installed(date.today())
             )
         )
 
@@ -296,6 +296,11 @@ class Extent2UTMGrid(QgsProcessingAlgorithm):
         if mer_conv:
             Fields.append(QgsField(self.tr('MC', 'CM'), QMetaType.Type.Double))
         if mag_decl:
+            data = date.today()
+            try:
+                magnetic_model = geomag.model_for(data)
+            except (ValueError, OSError) as exc:
+                raise QgsProcessingException(str(exc)) from exc
             Fields.append(QgsField(self.tr('MD', 'DM'), QMetaType.Type.Double))
             Fields.append(QgsField(self.tr('VAR_MD', 'var_DM'), QMetaType.Type.Double))
             Fields.append(QgsField(self.tr('Epoch', 'Época'), QMetaType.Type.QDate))
@@ -382,9 +387,7 @@ class Extent2UTMGrid(QgsProcessingAlgorithm):
                     feat[self.tr('zone_hemisphere', 'fuso_hemisfério')] = str(zone)+hemisf
 
                 if mag_decl:
-                    data = date.today()
-                    DM = geomag.declination(centroide.y(), centroide.x(), h=0, time = data)
-                    var_DM = geomag.declination(centroide.y(), centroide.x(), h=0, time = date(data.year + 1 , data.month, data.day)) - DM
+                    DM, var_DM = geomag.annual_change(magnetic_model, centroide.y(), centroide.x(), data)
                     feat[self.tr('MD', 'DM')] = float(DM)
                     feat[self.tr('VAR_MD', 'var_DM')] = float(var_DM)
                     feat[self.tr('Epoch', 'Época')] = '{}-{:02d}-{:02d}'.format(data.year , data.month, data.day)

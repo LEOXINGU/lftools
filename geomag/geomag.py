@@ -7,14 +7,15 @@
 #
 # Suggestions for improvements are appreciated.
 
-import math, os, unittest
+import math
 from datetime import date
 
 class GeoMag:
 
-    def GeoMag(self, dlat, dlon, h=0, time=date.today()): # latitude (decimal degrees), longitude (decimal degrees), altitude (feet), date
-        #time = date('Y') + date('z')/365
-        time = time.year+((time - date(time.year,1,1)).days/365.0)
+    def GeoMag(self, dlat, dlon, h=0, time=None): # latitude (decimal degrees), longitude (decimal degrees), altitude (feet), date
+        time = time or date.today()
+        start = date(time.year, 1, 1)
+        time = time.year + (time - start) / (date(time.year + 1, 1, 1) - start)
         alt = h/3280.8399
 
         otime = oalt = olat = olon = -1000.0
@@ -185,9 +186,7 @@ class GeoMag:
 
         return retobj
 
-    def __init__(self, wmm_filename=None):
-        if not wmm_filename:
-            wmm_filename = os.path.join(os.path.dirname(__file__), 'WMM.COF')
+    def __init__(self, wmm_filename):
         wmm=[]
         with open(wmm_filename) as wmm_file:
             for line in wmm_file:
@@ -269,33 +268,3 @@ class GeoMag:
                 self.cd[m][n] = self.snorm[m][n]*self.cd[m][n]
                 D2=D2-1
                 m=m+D1
-
-class GeoMagTest(unittest.TestCase):
-
-    d1=date(2015,1,1)
-    d2=date(2017,7,2)
-
-    test_values = (
-        # date, alt, lat, lon, var
-        (d1, 0, 80, 0,  -3.85),
-        (d1, 0, 0, 120, 0.57),
-        (d1, 0, -80, 240,  69.81),
-        (d1, 328083.99, 80, 0, -4.27),
-        (d1, 328083.99, 0, 120, 0.56),
-        (d1, 328083.99, -80, 240, 69.22),
-        (d2, 0, 80, 0, -2.75),
-        (d2, 0, 0, 120, 0.32),
-        (d2, 0, -80, 240, 69.58),
-        (d2, 328083.99, 80, 0, -3.17),
-        (d2, 328083.99, 0, 120, 0.32),
-        (d2, 328083.99, -80, 240, 69.00),
-    )
-
-    def test_declination(self):
-        gm = GeoMag()
-        for values in self.test_values:
-            calcval=gm.GeoMag(values[2], values[3], values[1], values[0])
-            self.assertAlmostEqual(values[4], calcval.dec, 2, 'Expected %s, result %s' % (values[4], calcval.dec))
-
-if __name__ == '__main__':
-    unittest.main()

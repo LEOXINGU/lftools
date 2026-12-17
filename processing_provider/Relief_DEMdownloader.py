@@ -39,8 +39,7 @@ import os
 import gzip
 import shutil
 import processing
-import urllib.request
-import urllib.error
+from lftools.geocapt.network import download, save_download, HttpError, Cancelled
 import urllib.parse
 import json
 import math
@@ -293,7 +292,11 @@ class DEMdownloader(QgsProcessingAlgorithm):
                     self.tr("Downloading file", "Baixando arquivo") +
                     f" {tile_name} ..."
                 )
-                urllib.request.urlretrieve(url, out_path)
+                hosts = ('s3.amazonaws.com', 'copernicus-dem-30m.s3.amazonaws.com',
+                         'huggingface.co', 'cdn-lfs.huggingface.co', 'cdn-lfs.hf.co',
+                         'cdn-lfs-us-1.hf.co', 'cas-bridge.xethub.hf.co',
+                         'us.aws.cdn.hf.co', 'eu.aws.cdn.hf.co')
+                save_download(url, out_path, feedback, hosts, 2 * 1024**3)
 
                 # Tratamento específico do SRTM
                 if mde == 0:
@@ -311,6 +314,8 @@ class DEMdownloader(QgsProcessingAlgorithm):
                 else:
                     rasters += [out_path]
 
+            except Cancelled:
+                return {}
             except Exception as e:
                 feedback.reportError(
                     f"[{k+1}/{len(tiles)}] " +
@@ -421,17 +426,19 @@ class DEMdownloader(QgsProcessingAlgorithm):
             item_url = self.gem15_item_url(lon, lat)
             feedback.pushInfo(f'[{i+1}/{len(cells)}] STAC: {item_url}')
             try:
-                with urllib.request.urlopen(item_url, timeout=30) as response:
-                    item = json.load(response)
+                blocks = download(item_url, 8 * 1024**2, feedback, ('storage.googleapis.com',))
+                item = json.loads(b''.join(blocks))
                 asset = item['assets'][asset_key]
                 url = urllib.parse.urljoin(item_url, asset['href'])
                 if url.startswith('gs://'):
                     url = 'https://storage.googleapis.com/' + url[5:]
-                if not url.startswith('https://'):
+                if urllib.parse.urlsplit(url).netloc != 'storage.googleapis.com' or not url.startswith('https://'):
                     raise ValueError('Expected HTTPS COG URL')
                 epsg = int(item['properties']['proj:epsg'])
                 records.append((lon, lat, url, epsg, asset))
-            except urllib.error.HTTPError as exc:
+            except Cancelled:
+                return {}
+            except HttpError as exc:
                 if exc.code == 404:
                     feedback.reportError(self.tr('No coverage: ', 'Sem cobertura: ') + item_url)
                     continue

@@ -324,7 +324,7 @@ def mainAzimuth(geometry, feature, parent):
 @qgsfunction(args='auto', group='LF Tools')
 def magneticdec(lon, lat, h, ano, mes, dia, feature, parent):
     """
-    Calculates magnetic declination based on Position (Longitude, Latitude and Altitude), and Date (Year, Month and Day).
+    Returns east-positive magnetic declination in degrees. Enter longitude and latitude in degrees and altitude in feet. Install WMM2020 (2020–2024) or WMM2025 (2025–2029) in GNSS > Download and install resources.
     <h2>Example usage:</h2>
     <ul>
       <li>magneticdec("lon", "lat", "h", 2022, 5, 31) -> -21.22381</li>
@@ -335,11 +335,15 @@ def magneticdec(lon, lat, h, ano, mes, dia, feature, parent):
     <b><a href="https://github.com/cmweiss/geomag" target="_blank">Christopher Weiss: geomag Python package</a></b>
     </p>
     <p>
-    <b><a href="https://www.ngdc.noaa.gov/geomag/geomag.shtml" target="_blank">NCEI Geomagnetic Modeling Team and British Geological Survey. 2019. World Magnetic Model 2020. NOAA National Centers for Environmental Information. doi: 10.25921/11v3-da71, 2020.</a></b>
+    <b><a href="https://www.ngdc.noaa.gov/geomag/geomag.shtml" target="_blank">NOAA NCEI and British Geological Survey. World Magnetic Model (WMM2020, WMM2025).</a></b>
     </p>
   </div>
     """
-    return geomag.declination(lat, lon, h, time = date(ano,mes,dia))
+    try:
+        return geomag.declination(lat, lon, h, time=date(ano, mes, dia))
+    except (ValueError, OSError) as exc:
+        parent.setEvalErrorString(str(exc))
+        return None
 
 
 @qgsfunction(args='auto', group='LF Tools')

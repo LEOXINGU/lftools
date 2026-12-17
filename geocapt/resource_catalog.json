@@ -1,0 +1,405 @@
+{
+  "commit": "4f15f8e5b786e822bc63977d907379ce25e8f494",
+  "resources": {
+    "egm2008_1min": {
+      "architecture": null,
+      "category": "vertical",
+      "files": [
+        {
+          "name": "EGM2008_1min.tif",
+          "sha256": "54321f6d36d3a16d59f8d74ea470f81064be30fcc45fcd7e70eeaa4e91a6f1df",
+          "size": 427977770,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/EGM2008_1min.tif"
+        }
+      ],
+      "license": "Public Domain",
+      "platform": null,
+      "release": "vertical-models-v1",
+      "validation": "grid_checked",
+      "version": "2008"
+    },
+    "egm2008_2_5min": {
+      "architecture": null,
+      "category": "vertical",
+      "files": [
+        {
+          "name": "EGM2008_2_5min.tif",
+          "sha256": "891553e91f7a64502d2a6300abb78026c17cb32657c2b37da0780238f2258ed2",
+          "size": 80671172,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/EGM2008_2_5min.tif"
+        }
+      ],
+      "license": "Public Domain",
+      "platform": null,
+      "release": "vertical-models-v1",
+      "validation": "grid_checked",
+      "version": "2008"
+    },
+    "egm84_30min": {
+      "architecture": null,
+      "category": "vertical",
+      "files": [
+        {
+          "name": "EGM84_30min.tif",
+          "sha256": "438d64cabfcce08bd3cef6acb9385fa5c04e41750cfbd8f360cd9e0618dc3ea9",
+          "size": 722539,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/EGM84_30min.tif"
+        }
+      ],
+      "license": "Public Domain",
+      "platform": null,
+      "release": "vertical-models-v1",
+      "validation": "grid_checked",
+      "version": "84"
+    },
+    "egm96_15min": {
+      "architecture": null,
+      "category": "vertical",
+      "files": [
+        {
+          "name": "EGM96_15min.tif",
+          "sha256": "d015dbdada97c83f379798609769eb9e4f4450ab23f8aacaa120319c46b5d856",
+          "size": 2646012,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/EGM96_15min.tif"
+        }
+      ],
+      "license": "Public Domain",
+      "platform": null,
+      "release": "vertical-models-v1",
+      "validation": "grid_checked",
+      "version": "96"
+    },
+    "hgeohnor2020_imbituba": {
+      "architecture": null,
+      "category": "vertical",
+      "files": [
+        {
+          "name": "hgeoHNOR2020_Imbituba.tif",
+          "sha256": "e731ce2bca9c5706670c2b84fa63c4ff3f2ceae034c039dc99c00c3617f62043",
+          "size": 671330,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/hgeoHNOR2020_Imbituba.tif"
+        },
+        {
+          "name": "hgeoHNOR2020_Imbituba_sigma.tif",
+          "sha256": "dcc181473c06c4a7aa9a4845aacf7985a677705a4f61d74d37a35acbf4fe4bb6",
+          "size": 36028,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/hgeoHNOR2020_Imbituba_sigma.tif"
+        }
+      ],
+      "license": "Brazil - Decreto 8.777/2016, arts. 3 IV and 4 + GeoOne redistribution permission",
+      "platform": null,
+      "release": "vertical-models-v1",
+      "validation": "grid_checked",
+      "version": "2020"
+    },
+    "hgeohnor2020_santana": {
+      "architecture": null,
+      "category": "vertical",
+      "files": [
+        {
+          "name": "hgeoHNOR2020_Santana.tif",
+          "sha256": "13865a66eaee1067510eb73f7dce6387f3f6b60b67dab444838769d524b69810",
+          "size": 18696,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/hgeoHNOR2020_Santana.tif"
+        },
+        {
+          "name": "hgeoHNOR2020_Santana_sigma.tif",
+          "sha256": "f9a055d1e8dd37baa0f6d9966658e29f07148ac203778df1f4f4360ae062d142",
+          "size": 1860,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/hgeoHNOR2020_Santana_sigma.tif"
+        }
+      ],
+      "license": "Brazil - Decreto 8.777/2016, arts. 3 IV and 4 + GeoOne redistribution permission",
+      "platform": null,
+      "release": "vertical-models-v1",
+      "validation": "grid_checked",
+      "version": "2020"
+    },
+    "hgeohnor2025_imbituba": {
+      "architecture": null,
+      "category": "vertical",
+      "files": [
+        {
+          "name": "hgeoHNOR2025_Imbituba.tif",
+          "sha256": "54dee0f91506018eb3869c218c682ba7f3569d634e6012b78471618b169afc1e",
+          "size": 1563896,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/hgeoHNOR2025_Imbituba.tif"
+        },
+        {
+          "name": "hgeoHNOR2025_Imbituba_sigma.tif",
+          "sha256": "83c31638d520118f8d30ff9de0393a28b3085578b7e9526bd43b1fb3dd27fa5d",
+          "size": 308130,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/hgeoHNOR2025_Imbituba_sigma.tif"
+        }
+      ],
+      "license": "Brazil - Decreto 8.777/2016, arts. 3 IV and 4",
+      "platform": null,
+      "release": "vertical-models-v1",
+      "validation": "grid_checked",
+      "version": "2025"
+    },
+    "hgeohnor2025_santana": {
+      "architecture": null,
+      "category": "vertical",
+      "files": [
+        {
+          "name": "hgeoHNOR2025_Santana.tif",
+          "sha256": "c8ba2abf7288310b835fa9206eeaebea09ee8c07b3009de99e3fc5bcdac29095",
+          "size": 61087,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/hgeoHNOR2025_Santana.tif"
+        },
+        {
+          "name": "hgeoHNOR2025_Santana_sigma.tif",
+          "sha256": "5528570a00dfc270172d313af498c449b355837c871b2cc1fe898d54b2271523",
+          "size": 9435,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/hgeoHNOR2025_Santana_sigma.tif"
+        }
+      ],
+      "license": "Brazil - Decreto 8.777/2016, arts. 3 IV and 4",
+      "platform": null,
+      "release": "vertical-models-v1",
+      "validation": "grid_checked",
+      "version": "2025"
+    },
+    "mapgeo2015": {
+      "architecture": null,
+      "category": "vertical",
+      "files": [
+        {
+          "name": "MAPGEO2015.tif",
+          "sha256": "9c7de52b5c1593ce14d21057cc8d86a974a6c6b1ac964c6d4bb4ec5ffc9ef573",
+          "size": 669550,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/vertical-models-v1/MAPGEO2015.tif"
+        }
+      ],
+      "license": "CC-BY-4.0",
+      "platform": null,
+      "release": "vertical-models-v1",
+      "validation": "grid_checked",
+      "version": "2015"
+    },
+    "rnxcmp-linux-arm64": {
+      "architecture": "arm64",
+      "category": "engine",
+      "commands": {
+        "crx2rnx": "8977d8bc459acd77662558dd80f7a97c5d7d28980d0d81294e842b609a54992c",
+        "rnx2crx": "e3e4b5aa69949cb6c0627f9d92d91d58f71b30e5902c1ea13db79814c0198656"
+      },
+      "files": [
+        {
+          "name": "rnxcmp-4.2.0-linux-arm64.zip",
+          "sha256": "06db6e0b02efbcc69fa9e111a5c537ac1bfb864ec348d536a65c0bd9907ea33e",
+          "size": 1546957,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/rnxcmp-4.2.0/rnxcmp-4.2.0-linux-arm64.zip"
+        }
+      ],
+      "license": "GSI RNXCMP LICENSE.txt",
+      "platform": "linux",
+      "release": "rnxcmp-4.2.0",
+      "validation": "native_runner_smoke",
+      "version": "4.2.0"
+    },
+    "rnxcmp-linux-x64": {
+      "architecture": "x64",
+      "category": "engine",
+      "commands": {
+        "crx2rnx": "450dc590b29ca346de3c95b061aac7d1fd22e7e6a67c13932fd3246df4f6c3fd",
+        "rnx2crx": "47d7d9236af99a05aad4e022c222b4f0ae3f8ce5e8ff79e828facc6789a84734"
+      },
+      "files": [
+        {
+          "name": "rnxcmp-4.2.0-linux-x64.zip",
+          "sha256": "04e2043ac5c27b7696b48e02fb939d1c557e3caf0af1e5a6332012be232c3a1e",
+          "size": 278392,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/rnxcmp-4.2.0/rnxcmp-4.2.0-linux-x64.zip"
+        }
+      ],
+      "license": "GSI RNXCMP LICENSE.txt",
+      "platform": "linux",
+      "release": "rnxcmp-4.2.0",
+      "validation": "native_runner_smoke",
+      "version": "4.2.0"
+    },
+    "rnxcmp-macos-arm64": {
+      "architecture": "arm64",
+      "category": "engine",
+      "commands": {
+        "crx2rnx": "6bca51235423226b80dea40bfeeb6a4934741f04c163d054e086aad4062a3b5b",
+        "rnx2crx": "96ad8885613e6b7b753d55c626bf43a4d047f30446f210f8a117f566fd600e69"
+      },
+      "files": [
+        {
+          "name": "rnxcmp-4.2.0-macos-arm64.zip",
+          "sha256": "3f04065525c4d933e2033df114f33b083d0fc7c86866d025ecc66bf74a69fbd5",
+          "size": 342140,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/rnxcmp-4.2.0-macos-arm64/rnxcmp-4.2.0-macos-arm64.zip"
+        }
+      ],
+      "license": "GSI RNXCMP LICENSE.txt",
+      "platform": "macos",
+      "release": "rnxcmp-4.2.0-macos-arm64",
+      "validation": "native_runner_smoke",
+      "version": "4.2.0"
+    },
+    "rnxcmp-macos-x64": {
+      "architecture": "x64",
+      "category": "engine",
+      "commands": {
+        "crx2rnx": "2db14ded0f47869316bdb7b3e9b1a64f5eecaf29c3e23a9880b13b4651a7019d",
+        "rnx2crx": "9ff84d2f860a4ba87ff3570ae97581f5ad0d8aded97673c7cd4e3c444b06e6cc"
+      },
+      "files": [
+        {
+          "name": "rnxcmp-4.2.0-macos-x64.zip",
+          "sha256": "ef27e62665ecc5bedda9d74998a8ed9794c351cf90f395c18c46d557e9c9c4fd",
+          "size": 273844,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/rnxcmp-4.2.0/rnxcmp-4.2.0-macos-x64.zip"
+        }
+      ],
+      "license": "GSI RNXCMP LICENSE.txt",
+      "platform": "macos",
+      "release": "rnxcmp-4.2.0",
+      "validation": "native_runner_smoke",
+      "version": "4.2.0"
+    },
+    "rnxcmp-windows-x64": {
+      "architecture": "x64",
+      "category": "engine",
+      "commands": {
+        "crx2rnx.exe": "127897cabf4ba4a556ff61b97cef8ab34d5c3d65cb139e8aedfec03bbe84e126",
+        "rnx2crx.exe": "acc3f356434b026da946b442d87b739e28f66d7170e5be93507f2e69a717fb50"
+      },
+      "files": [
+        {
+          "name": "rnxcmp-4.2.0-windows-x64.zip",
+          "sha256": "e6191208fb22ce3c9d24c459136c8a318acfb2f06dac5c6e87f6018256c58ea6",
+          "size": 272389,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/rnxcmp-4.2.0/rnxcmp-4.2.0-windows-x64.zip"
+        }
+      ],
+      "license": "GSI RNXCMP LICENSE.txt",
+      "platform": "windows",
+      "release": "rnxcmp-4.2.0",
+      "validation": "native_runner_smoke",
+      "version": "4.2.0"
+    },
+    "rtklib-ex-linux-arm64": {
+      "architecture": "arm64",
+      "category": "engine",
+      "commands": {
+        "convbin": "4c8cc9ccd6447303bb786792d956a35ce149c5ce8598445850f5396da84bfe7f",
+        "rnx2rtkp": "0255e9b4c6ddc3dfd7707cfe7b87c956b334c2d983df232dcc5b86619eb0cdf9"
+      },
+      "files": [
+        {
+          "name": "rtklib-ex-2.5.1-linux-arm64.zip",
+          "sha256": "ae1b7063f588be8e2abbe5801a8da151d5ca86b093abb48560f5d0387768c648",
+          "size": 912557,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/rtklib-ex-2.5.1/rtklib-ex-2.5.1-linux-arm64.zip"
+        }
+      ],
+      "license": "BSD-2-Clause",
+      "platform": "linux",
+      "release": "rtklib-ex-2.5.1",
+      "validation": "native_runner_smoke",
+      "version": "2.5.1"
+    },
+    "rtklib-ex-linux-x64": {
+      "architecture": "x64",
+      "category": "engine",
+      "commands": {
+        "convbin": "996a91a63bc1862698776b3d6e421ebf3da29524da7c4dcf310e6bd2214b8797",
+        "rnx2rtkp": "fc70b92c07d209b7d626d16f89cb455d5d4158cce6b24e21a6600469031d1024"
+      },
+      "files": [
+        {
+          "name": "rtklib-ex-2.5.1-linux-x64.zip",
+          "sha256": "4d04571c1b53008ab36d30c3693ded2216b655562f71d36a58d8277b39fb8e70",
+          "size": 971915,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/rtklib-ex-2.5.1/rtklib-ex-2.5.1-linux-x64.zip"
+        }
+      ],
+      "license": "BSD-2-Clause",
+      "platform": "linux",
+      "release": "rtklib-ex-2.5.1",
+      "validation": "native_runner_smoke",
+      "version": "2.5.1"
+    },
+    "rtklib-ex-macos-x64": {
+      "architecture": "x64",
+      "category": "engine",
+      "commands": {
+        "convbin": "0efff74f7bfdd463ec1052a09fd2250740e060c1e76519b7945ac22e0293e2be",
+        "rnx2rtkp": "ae5e7a0a46e5654ea0ce97b303661325aeb77278e04a328e465e0e1978704293"
+      },
+      "files": [
+        {
+          "name": "rtklib-ex-2.5.1-macos-x64.zip",
+          "sha256": "358789e9717c0c08413bafc57d0f9b98249ba89931d4abcba7b18cb2f407af1c",
+          "size": 844304,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/rtklib-ex-2.5.1/rtklib-ex-2.5.1-macos-x64.zip"
+        }
+      ],
+      "license": "BSD-2-Clause",
+      "platform": "macos",
+      "release": "rtklib-ex-2.5.1",
+      "validation": "native_runner_smoke",
+      "version": "2.5.1"
+    },
+    "rtklib-ex-windows-x64": {
+      "architecture": "x64",
+      "category": "engine",
+      "commands": {
+        "convbin.exe": "245647b373cdc95f369dac2187027b36fe7dd0e035c57e2d48582bfb72f75d0b",
+        "rnx2rtkp.exe": "e3dcb3d7ebc57ed8fb3d48f6be2de70c0744b6ad56913846e4b303297a348926"
+      },
+      "files": [
+        {
+          "name": "rtklib-ex-2.5.1-windows-x64.zip",
+          "sha256": "e474bb27428d898585423c96575bed91cd1d8eb14cc6b3c4d3d27f0558a1f32c",
+          "size": 1263315,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/rtklib-ex-2.5.1/rtklib-ex-2.5.1-windows-x64.zip"
+        }
+      ],
+      "license": "BSD-2-Clause",
+      "platform": "windows",
+      "release": "rtklib-ex-2.5.1",
+      "validation": "windows_smoke",
+      "version": "2.5.1"
+    },
+    "wmm2020": {
+      "architecture": null,
+      "category": "magnetic",
+      "files": [
+        {
+          "name": "WMM2020.COF",
+          "sha256": "e65453b7d2ed34ae30f6f7361aaec403e103c2abf59ee46393bd4c4f880c4fa8",
+          "size": 4557,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/magnetic-models-v1/WMM2020.COF"
+        }
+      ],
+      "license": "NOAA NCEI public information distribution terms",
+      "platform": null,
+      "release": "magnetic-models-v1",
+      "validation": "structure_checked",
+      "version": "2020"
+    },
+    "wmm2025": {
+      "architecture": null,
+      "category": "magnetic",
+      "files": [
+        {
+          "name": "WMM2025.COF",
+          "sha256": "dfa8597825af4e0b87ff4198a5b4fb661b3c49f4cd090cd0164e0259b075582f",
+          "size": 4554,
+          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/magnetic-models-v1/WMM2025.COF"
+        }
+      ],
+      "license": "NOAA NCEI public information distribution terms",
+      "platform": null,
+      "release": "magnetic-models-v1",
+      "validation": "structure_checked",
+      "version": "2025"
+    }
+  }
+}
