@@ -15,6 +15,7 @@ __author__ = 'Leandro França'
 __date__ = '2024-11-09'
 __copyright__ = '(C) 2024, Leandro França'
 
+import logging
 from qgis.core import (
     QgsApplication,
     QgsCoordinateReferenceSystem,
@@ -309,7 +310,7 @@ class DEMdownloader(QgsProcessingAlgorithm):
                     try:
                         os.remove(out_path)  # remove o .gz após descompactar
                     except Exception:
-                        pass
+                        logging.getLogger(__name__).debug('Relief_DEMdownloader: os.remove', exc_info=True)
                     rasters += [hgt_path]
                 else:
                     rasters += [out_path]
@@ -372,7 +373,7 @@ class DEMdownloader(QgsProcessingAlgorithm):
             try:
                 os.remove(rst)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Relief_DEMdownloader: os.remove', exc_info=True)
 
         
         feedback.pushInfo(self.tr('Operation completed successfully!', 'Operação finalizada com sucesso!'))

@@ -36,7 +36,6 @@ from qgis.PyQt.QtGui import QIcon
 
 import os
 import csv
-import subprocess
 
 
 class CreateGCPfileAgisoft(QgsProcessingAlgorithm):
@@ -424,17 +423,10 @@ class CreateGCPfileAgisoft(QgsProcessingAlgorithm):
 
         if open_file:
             try:
-                if os.name == 'nt':
-                    os.startfile(output_file)
-                elif os.name == 'posix':
-                    subprocess.Popen(['xdg-open', output_file])
-                else:
-                    feedback.reportError(
-                        self.tr(
-                            'Automatic file opening is not supported on this operating system.',
-                            'A abertura automática do arquivo não é suportada neste sistema operacional.'
-                        )
-                    )
+                from qgis.PyQt.QtCore import QUrl
+                from qgis.PyQt.QtGui import QDesktopServices
+                if not output_file.lower().endswith('.txt') or not QDesktopServices.openUrl(QUrl.fromLocalFile(output_file)):
+                    raise OSError(output_file)
             except Exception as e:
                 feedback.reportError(
                     self.tr(

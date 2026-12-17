@@ -16,6 +16,7 @@ __author__ = 'Leandro França'
 __date__ = '2026-09-12'
 __copyright__ = '(C) 2026, Leandro França'
 
+import logging
 from collections import Counter
 from datetime import datetime
 from math import acos, degrees, floor, hypot, isfinite
@@ -450,7 +451,7 @@ class ValidateGeometries(QgsProcessingAlgorithm):
                 if isfinite(vertex.x()) and isfinite(vertex.y()):
                     return QgsPointXY(vertex.x(), vertex.y())
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Qualy_ValidateGeometries: return QgsPointXY', exc_info=True)
         return None
 
     def processAlgorithm(self, parameters, context, feedback):

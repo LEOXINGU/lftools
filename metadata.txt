@@ -43,7 +43,7 @@ donation=https://www.paypal.com/ncp/payment/8V3C6PEAMQAYG
 # França, L. (YEAR). LFTools: Comprehensive solutions for cartographic production, surveying, drone mapping, GNSS data import, geospatial database management, digital image processing, and spatial analysis. (VERSION X.X.X) [QGIS plugin]. Retrieved from https://plugins.qgis.org/plugins/LFTools/
 
 changelog=
-  2.19.0 - GNSS resource manager, RINEX conversion, static PPP, improved POS import and GNSS HTML reports. Date-based WMM2020/2025 selection. Safer network, raster and PostgreSQL operations. Install magnetic models from GNSS > Download and install resources. GNSS command-line tools are optional external downloads.
+  2.19.0 - GNSS resource manager, RINEX conversion, static PPP, improved POS import and GNSS HTML reports. Date-based WMM2020/2025 selection. Safer network, raster and PostgreSQL operations. Install magnetic models from GNSS > Download and install resources. GNSS command-line tools are optional external downloads. Qt 6 event loop compatibility, Qt process handling for external programs, and security review of resource checksums and file handling.
   2.18.7 - Photos with geotag: secured TIFF/DNG GPS parsing (CWE-95, #33) and added camera, FOV, exposure, XMP orientation, RTK metadata, and geodesic azimuth estimation. Thanks to @r3vpwnx and @IltonMarcos (#27).
   2.18.6 - Improved QGIS 4 (Qt6) compatibility while retaining QGIS 3.44 support. DEM Downloader: added Google GEM-15 (15 m) — DTM and DSM (single-band and multiband).
   2.18.5 - Fixed a GDAL raster-reading compatibility issue in Generate Spot Elevations.

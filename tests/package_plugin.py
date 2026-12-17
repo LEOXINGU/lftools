@@ -19,14 +19,14 @@ if not git:
 names = subprocess.check_output([git,'ls-files','-z','--cached','--others','--exclude-standard'],
                                 cwd=root).decode('utf8').split(chr(0))
 folders = {'images','styles','templates','geocapt','geomag','processing_provider','translations'}
-files = {'__init__.py','LFTools_Dialog.py','dependencies.py','expressions.py','lftools.py',
+files = {'.secrets.baseline','images/LICENSE','__init__.py','LFTools_Dialog.py','dependencies.py','expressions.py','lftools.py',
          'lftools_provider.py','metadata.txt','Ui_ImportXYZ.ui','LICENSE','README.md','requirements.txt'}
 for name in names:
     path = Path(name)
     if path.parts and path.parts[0] in folders and path.suffix.lower() in {
             '.py','.png','.jpg','.svg','.json','.qml','.txt','.gpkg'}:
         files.add(name)
-for required in ('geocapt/dem_tiles.json','geocapt/resource_catalog.json','geocapt/network.py',
+for required in ('geocapt/process.py','geocapt/dem_tiles.json','geocapt/resource_catalog.json','geocapt/network.py',
                  'images/tutorial/gnss_report.jpg','geocapt/postgres.py'):
     if required not in files:
         raise FileNotFoundError(required)

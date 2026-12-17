@@ -29,7 +29,7 @@ from qgis.core import (QgsApplication,
                        QgsProcessingAlgorithm)
 from lftools.geocapt.imgs import Imgs
 from lftools.translations.translate import translate
-import os, subprocess
+import os
 from qgis.PyQt.QtGui import QIcon
 
 class CreateGCPfile(QgsProcessingAlgorithm):

@@ -15,6 +15,7 @@ __author__ = 'Leandro França'
 __date__ = '2025-10-25'
 __copyright__ = '(C) 2025, Leandro França'
 
+import logging
 from qgis.core import (Qgis,
     QgsApplication,
     QgsProcessingParameterMapLayer,
@@ -570,7 +571,7 @@ Transforme pontos, linhas, polígonos e rasters em representações visuais pron
                 try:
                     values.append(float(val))
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug('Easy_MagicStyles: values.append', exc_info=True)
 
         unique_vals = sorted(set(values))
 

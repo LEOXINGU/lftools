@@ -27,7 +27,7 @@ from qgis.core import (
     QgsProcessingAlgorithm,
 )
 from lftools.geocapt.imgs import Imgs
-from xml.sax.saxutils import escape
+from html import escape
 from lftools.translations.translate import translate
 import os
 from qgis.PyQt.QtGui import QIcon

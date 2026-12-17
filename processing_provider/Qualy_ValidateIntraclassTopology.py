@@ -16,6 +16,7 @@ __author__ = 'Leandro França'
 __date__ = '2026-09-12'
 __copyright__ = '(C) 2026, Leandro França'
 
+import logging
 from collections import Counter
 from datetime import datetime
 from math import ceil, floor, isfinite, log10
@@ -348,19 +349,19 @@ class ValidateIntraclassTopology(QgsProcessingAlgorithm):
                 if ValidateIntraclassTopology._finite_point(point):
                     return QgsPointXY(point)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Qualy_ValidateIntraclassTopology: return QgsPointXY', exc_info=True)
         try:
             point = geometry.pointOnSurface().asPoint()
             if ValidateIntraclassTopology._finite_point(point):
                 return QgsPointXY(point)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Qualy_ValidateIntraclassTopology: return QgsPointXY', exc_info=True)
         try:
             for vertex in geometry.vertices():
                 if ValidateIntraclassTopology._finite_point(vertex):
                     return QgsPointXY(vertex)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Qualy_ValidateIntraclassTopology: return QgsPointXY', exc_info=True)
         return None
 
     @staticmethod
@@ -401,7 +402,7 @@ class ValidateIntraclassTopology(QgsProcessingAlgorithm):
                 if ValidateIntraclassTopology._finite_point(vertex):
                     vertices.append(QgsPointXY(vertex))
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Qualy_ValidateIntraclassTopology: vertices.append', exc_info=True)
         return vertices
 
     @staticmethod

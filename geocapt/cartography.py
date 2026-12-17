@@ -14,13 +14,15 @@ __author__ = 'Leandro França'
 __date__ = '2021-03-01'
 __copyright__ = '(C) 2021, Leandro França'
 
+import logging
 from numpy import sign, array
 from numpy.linalg import norm
 import numpy as np
 import math, re, os, shutil
 import tempfile
-import random
+from secrets import SystemRandom
 import colorsys
+_colors = SystemRandom()
 from lftools.geocapt.topogeo import azimute, geod2geoc, geoc2enu
 from qgis.core import (
     Qgis,
@@ -146,7 +148,7 @@ def ellipsoidFromCRS(crs):
         if ellps:
             return ellps
     except Exception:
-        pass
+        logging.getLogger(__name__).debug('cartography: return ellps', exc_info=True)
     return 'Unknown'
 
 
@@ -1280,19 +1282,19 @@ def gerar_paleta_tematica(tema, n=10):
             s, v = 0.4, 0.95
 
         elif tema == 'rústica':
-            h = random.uniform(0.05, 0.15)
+            h = _colors.uniform(0.05, 0.15)
             s, v = 0.5, 0.5
 
         elif tema == 'gelo':
-            h = random.uniform(0.5, 0.6)
+            h = _colors.uniform(0.5, 0.6)
             s, v = 0.2, 0.95
 
         elif tema == 'crepúsculo':
-            h = random.uniform(0.85, 1.0) if i % 2 == 0 else random.uniform(0.05, 0.1)
+            h = _colors.uniform(0.85, 1.0) if i % 2 == 0 else _colors.uniform(0.05, 0.1)
             s, v = 0.8, 0.9
 
         elif tema == 'neon':
-            h = random.random()
+            h = _colors.random()
             s, v = 1.0, 1.0
 
         elif tema == 'infantil':
@@ -1300,7 +1302,7 @@ def gerar_paleta_tematica(tema, n=10):
             s, v = 0.5, 1.0
 
         elif tema == 'natureza':
-            h = random.uniform(0.25, 0.4)  # tons de verde e marrom claro
+            h = _colors.uniform(0.25, 0.4)  # tons de verde e marrom claro
             s, v = 0.5, 0.6
 
         elif tema == 'metálico':
@@ -1311,7 +1313,7 @@ def gerar_paleta_tematica(tema, n=10):
             return (paleta_fixa * ((n // len(paleta_fixa)) + 1))[:n]
 
         else:
-            h = random.random()
+            h = _colors.random()
             s, v = 0.7, 0.9
 
         r, g, b = colorsys.hsv_to_rgb(h, s, v)

@@ -76,7 +76,7 @@ def download(url, limit, feedback, hosts=None):
                         raise ValueError("Empty response")
                     return
                 else:
-                    loop.exec() if hasattr(loop, 'exec') else loop.exec_()
+                    loop.exec()
         finally:
             timer.stop()
             if not reply.isFinished():

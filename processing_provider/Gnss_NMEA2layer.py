@@ -15,6 +15,7 @@ __author__ = 'Leandro França'
 __date__ = '2022-02-27'
 __copyright__ = '(C) 2022, Leandro França'
 
+import logging
 from qgis.PyQt.QtCore import QMetaType
 from qgis.core import (
     Qgis,
@@ -237,7 +238,7 @@ Modos:
                         mes = int(partes[9][2:4])
                         ano = int(partes[9][4:6])+2000
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Gnss_NMEA2layer: ano = int', exc_info=True)
 
         arq.close()
         if len(lista) == 0:

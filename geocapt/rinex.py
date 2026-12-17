@@ -176,8 +176,9 @@ def convert(manager, source, output, fmt='auto', version='auto', settings=None,
         if compact:
             layers.append('Hatanaka')
             restored = work / 'restored.obs'
-            with path.open('rb') as src, restored.open('xb') as dst:
-                run(engine('rnxcmp', 'crx2rnx'), [], work, log, cancel, src, dst)
+            if restored.exists():
+                raise FileExistsError(restored)
+            run(engine('rnxcmp', 'crx2rnx'), [], work, log, cancel, path, restored)
             path = restored
         elif re.search(r'(?i)\.(?:crx|\d\dd)$', name):
             raise ValueError('CRINEX VERS')

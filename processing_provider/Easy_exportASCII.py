@@ -35,7 +35,7 @@ from qgis.core import (
 )
 from lftools.geocapt.imgs import Imgs
 from lftools.translations.translate import translate
-import os, subprocess
+import os
 from qgis.PyQt.QtGui import QIcon
 
 class ExportASCII(QgsProcessingAlgorithm):
@@ -288,8 +288,8 @@ class ExportASCII(QgsProcessingAlgorithm):
 
         feedback.pushInfo(self.tr('Operation completed successfully!', 'Operação finalizada com sucesso!'))
         feedback.pushInfo(self.tr('Leandro França - Eng Cart', 'Leandro Franca - Cartographic Engineer'))
-        try:
-            subprocess.Popen(r'explorer /select,"{}"'.format(output))
-        except Exception:
-            pass
+        from qgis.PyQt.QtCore import QUrl
+        from qgis.PyQt.QtGui import QDesktopServices
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.abspath(pasta))):
+            feedback.reportError(pasta)
         return {self.FOLDER: pasta}

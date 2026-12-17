@@ -15,6 +15,7 @@ __author__ = 'Leandro França'
 __date__ = '2023-01-22'
 __copyright__ = '(C) 2023, Leandro França'
 
+import logging
 from qgis.core import (Qgis,
                        QgsPointXY,
                        QgsProcessingException,
@@ -260,8 +261,8 @@ class PointCloudAdjust(QgsProcessingAlgorithm):
                 else:
                     linha = '{:.2f} {:.2f} {:.2f}' + (len(lista)-3)*' {}' + '\n'
                     arq_out.write(linha.format(X_novo, Y_novo, Z_novo, *lista[3:]))
-            except Exception:
-                pass
+            except (ValueError, IndexError, TypeError):
+                logging.getLogger(__name__).debug('Drone_PointCloudAdjust: arq_out.write', exc_info=True)
             if feedback.isCanceled():
                 break
             feedback.setProgress(int((current + 1) * Percent))

@@ -4,8 +4,7 @@ import hashlib
 import os
 import re
 import stat
-import subprocess
-import time
+from .process import execute
 import zipfile
 from pathlib import Path
 from .resource_manager import Cancelled
@@ -147,27 +146,18 @@ def run(exe, args, work, log, cancel, stdin=None, stdout=None):
     with log.open('ab') as errors:
         errors.write(('\n' + exe.name + ' ' + ' '.join(args) + '\n').encode())
         errors.flush()
-        with subprocess.Popen([str(exe), *args], cwd=str(work), shell=False,
-                              stdin=stdin or subprocess.DEVNULL, stdout=stdout or errors,
-                              stderr=errors, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as proc:
-            start = time.monotonic()
-            try:
-                while proc.poll() is None:
-                    check(cancel)
-                    if time.monotonic() - start > 3600:
-                        raise TimeoutError(exe.name)
-                    if log.stat().st_size > 128 * 1024**2 or any(
-                            _too_large(p) for p in work.glob('*')):
-                        raise ValueError('Output size')
-                    time.sleep(0.15)
-            finally:
-                if proc.poll() is None:
-                    proc.kill()
-                    proc.wait()
-    check(cancel)
-    if proc.returncode:
+
+    def monitor():
+        check(cancel)
+        if log.stat().st_size > 128 * 1024**2 or any(_too_large(p) for p in work.glob('*')):
+            raise ValueError('Output size')
+
+    status = execute(exe, args, cwd=work, stdin=stdin, stdout=stdout, log=log,
+                     check=monitor, timeout=3600)
+    monitor()
+    if status:
         with log.open('rb') as f:
             f.seek(max(0, log.stat().st_size - 400))
-            raise ValueError('{} ({}): {}'.format(exe.name, proc.returncode,
+            raise ValueError('{} ({}): {}'.format(exe.name, status,
                                                   f.read().decode('utf8', 'replace').strip()))
 

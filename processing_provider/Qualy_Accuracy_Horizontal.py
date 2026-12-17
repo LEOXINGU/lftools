@@ -15,6 +15,7 @@ __author__ = 'Leandro França'
 __date__ = '2026-06-12'
 __copyright__ = '(C) 2026, Leandro França'
 
+import logging
 from qgis.PyQt.QtCore import QMetaType
 from qgis.PyQt.QtGui import QIcon, QColor, QFont
 from qgis.core import (
@@ -411,7 +412,7 @@ class Accuracy_Horizontal(QgsProcessingAlgorithm):
             try:
                 plt.close(fig)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Qualy_Accuracy_Horizontal: plt.close', exc_info=True)
             return encoded
 
         def ChartUnavailableBlock():

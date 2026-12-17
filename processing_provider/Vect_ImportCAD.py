@@ -15,11 +15,12 @@ __author__ = 'Leandro França'
 __date__ = '2026-08-25'
 __copyright__ = '(C) 2026, Leandro França'
 
+import logging
 import os
 import re
 import math
 import shutil
-import subprocess
+from lftools.geocapt.process import execute
 import tempfile
 from pathlib import Path
 from collections import defaultdict, Counter
@@ -315,7 +316,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                     if lines[j].strip().lstrip('-').isdigit():
                         return lines[j + 1].strip()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Vect_ImportCAD: return lines[j + 1].strip', exc_info=True)
         return None
 
     def _detect_insunits(self, path, dataset=None):
@@ -326,7 +327,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                 if code in self.INSUNITS:
                     return self.INSUNITS[code], code
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Vect_ImportCAD: return self.INSUNITS[code], code', exc_info=True)
 
         # Some GDAL/OGR builds may expose useful CAD metadata. This is kept as
         # a secondary, non-required path because the available keys vary.
@@ -339,7 +340,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                         if code in self.INSUNITS:
                             return self.INSUNITS[code], code
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Vect_ImportCAD: return self.INSUNITS[code], code', exc_info=True)
         return None, None
 
     @staticmethod
@@ -363,7 +364,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                 if crs.isValid():
                     return crs, sidecar
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Vect_ImportCAD: return crs, sidecar', exc_info=True)
         return QgsCoordinateReferenceSystem(), None
 
     @staticmethod
@@ -385,7 +386,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                 if crs.createFromWkt(wkt) and crs.isValid():
                     return crs
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Vect_ImportCAD: return crs', exc_info=True)
         return QgsCoordinateReferenceSystem()
 
     def _resolve_crs(self, parameters, context, dataset, input_path, feedback):
@@ -552,7 +553,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                 try:
                     candidates.extend(str(p) for p in base.glob(pattern))
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug('Vect_ImportCAD: candidates.extend', exc_info=True)
 
         # Common standalone paths on macOS/Linux.
         candidates.extend((
@@ -612,29 +613,19 @@ class ImportCAD(QgsProcessingAlgorithm):
             '0', '1', '*.dwg'
         ]
 
-        kwargs = {
-            'stdout': subprocess.PIPE,
-            'stderr': subprocess.PIPE,
-            'text': True,
-            'errors': 'replace',
-        }
-        if os.name == 'nt' and hasattr(subprocess, 'CREATE_NO_WINDOW'):
-            kwargs['creationflags'] = subprocess.CREATE_NO_WINDOW
-
         try:
-            process = subprocess.run(command, **kwargs)
+            status, details = execute(command[0], command[1:], capture=True)
         except Exception as exc:
             return None, self.tr(
                 'Could not start ODA File Converter: {}',
                 'Não foi possível iniciar o ODA File Converter: {}'
             ).format(str(exc))
 
-        if process.returncode != 0:
-            details = (process.stderr or process.stdout or '').strip()
+        if status != 0:
             return None, self.tr(
                 'ODA File Converter failed (code {}). {}',
                 'O ODA File Converter falhou (código {}). {}'
-            ).format(process.returncode, details)
+            ).format(status, details)
 
         generated = []
         for root, _dirs, files in os.walk(output_dir):
@@ -670,7 +661,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                 name = defn.GetFieldDefn(i).GetNameRef()
                 result[name.lower()] = name
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Vect_ImportCAD: result[name.lower', exc_info=True)
         return result
 
     @staticmethod
@@ -683,6 +674,7 @@ class ImportCAD(QgsProcessingAlgorithm):
             try:
                 value = feature.GetField(real)
             except Exception:
+                logging.getLogger(__name__).debug('Vect_ImportCAD: value = feature.GetField', exc_info=True)
                 continue
             if value not in (None, ''):
                 return value
@@ -933,7 +925,7 @@ class ImportCAD(QgsProcessingAlgorithm):
         try:
             srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Vect_ImportCAD: srs.SetAxisMappingStrategy', exc_info=True)
         return srs
 
     def _create_output_layers(self, datasource, crs, preserve_curves):
@@ -981,7 +973,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                     return ogr.ForceTo(geom, ogr.wkbMultiSurface)
                 return ogr.ForceToMultiPolygon(geom)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Vect_ImportCAD: return ogr.ForceToMultiPolygon', exc_info=True)
         return geom
 
     @staticmethod
@@ -992,7 +984,7 @@ class ImportCAD(QgsProcessingAlgorithm):
             try:
                 out.SetField(key, value)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Vect_ImportCAD: out.SetField', exc_info=True)
         result = layer.CreateFeature(out)
         out = None
         return result == 0
@@ -1010,7 +1002,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                 try:
                     total += max(0, lyr.GetFeatureCount())
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug('Vect_ImportCAD: total += max', exc_info=True)
         total = max(1, total)
         current = 0
 
@@ -1180,7 +1172,7 @@ class ImportCAD(QgsProcessingAlgorithm):
             })
             layer.renderer().setSymbol(symbol)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Vect_ImportCAD: layer.renderer', exc_info=True)
 
         settings = QgsPalLayerSettings()
         settings.fieldName = 'cad_text'
@@ -1191,7 +1183,7 @@ class ImportCAD(QgsProcessingAlgorithm):
             try:
                 settings.placement = Qgis.LabelPredefinedPointPosition.OverPoint
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Vect_ImportCAD: settings.placement = Qgis.LabelPredefinedPointPosition.OverP', exc_info=True)
 
         text_format = QgsTextFormat()
         text_format.setSize(9.0)
@@ -1207,7 +1199,7 @@ class ImportCAD(QgsProcessingAlgorithm):
                 ddp.setProperty(QgsPalLayerSettings.Property.Rotation, QgsProperty.fromField('cad_rotation'))
             settings.setDataDefinedProperties(ddp)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Vect_ImportCAD: settings.setDataDefinedProperties', exc_info=True)
 
         layer.setLabeling(QgsVectorLayerSimpleLabeling(settings))
         layer.setLabelsEnabled(True)
@@ -1448,14 +1440,14 @@ class ImportCAD(QgsProcessingAlgorithm):
                 try:
                     oda_temp.cleanup()
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug('Vect_ImportCAD: oda_temp.cleanup', exc_info=True)
                 oda_temp = None
             # Remove incomplete output when processing fails.
             try:
                 if os.path.exists(output_gpkg):
                     driver.DeleteDataSource(output_gpkg)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Vect_ImportCAD: driver.DeleteDataSource', exc_info=True)
             raise
 
         if feedback.isCanceled():
@@ -1463,20 +1455,20 @@ class ImportCAD(QgsProcessingAlgorithm):
                 try:
                     oda_temp.cleanup()
                 except Exception:
-                    pass
+                    logging.getLogger(__name__).debug('Vect_ImportCAD: oda_temp.cleanup', exc_info=True)
                 oda_temp = None
             try:
                 if os.path.exists(output_gpkg):
                     driver.DeleteDataSource(output_gpkg)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Vect_ImportCAD: driver.DeleteDataSource', exc_info=True)
             return {}
 
         if oda_temp is not None:
             try:
                 oda_temp.cleanup()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Vect_ImportCAD: oda_temp.cleanup', exc_info=True)
             oda_temp = None
 
         total_imported = counts['points'] + counts['lines'] + counts['polygons'] + counts['texts']
@@ -1484,7 +1476,7 @@ class ImportCAD(QgsProcessingAlgorithm):
             try:
                 driver.DeleteDataSource(output_gpkg)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug('Vect_ImportCAD: driver.DeleteDataSource', exc_info=True)
             raise QgsProcessingException(
                 self.tr('No supported CAD entities were imported.', 'Nenhuma entidade CAD compatível foi importada.')
             )

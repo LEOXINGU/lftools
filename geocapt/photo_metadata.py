@@ -6,7 +6,8 @@ from math import atan, degrees, hypot, isfinite
 from numbers import Rational, Real
 import re
 from struct import error as StructError
-from xml.etree import ElementTree
+# XMP input is size-limited and _XmpTree explicitly rejects all DTDs.
+from xml.etree import ElementTree  # nosec B405
 
 
 METADATA_ERRORS = (OSError, EOFError, SyntaxError, StructError, KeyError, IndexError,
@@ -240,7 +241,7 @@ def extract_xmp_metadata(img, filepath):
             raw = _embedded_xmp(filepath)
         if not isinstance(raw, bytes) or not 0 < len(raw) <= XMP_LIMIT:
             return {}
-        root = ElementTree.fromstring(raw.rstrip(b'\x00'), parser=ElementTree.XMLParser(target=_XmpTree()))
+        root = ElementTree.fromstring(raw.rstrip(b'\x00'), parser=ElementTree.XMLParser(target=_XmpTree()))  # nosec B314
     except (OSError, ElementTree.ParseError, ValueError, LookupError):
         return {}
 

@@ -13,6 +13,7 @@ __author__ = 'Leandro França'
 __date__ = '2026-08-18'
 __copyright__ = '(C) 2026, Leandro França'
 
+import logging
 from qgis.PyQt.QtCore import QMetaType
 from qgis.PyQt.QtGui import QIcon
 
@@ -431,7 +432,7 @@ Obs.: Correções automáticas somente são aceitas quando a geometria resultant
         try:
             g.normalize()
         except Exception:
-            pass
+            logging.getLogger(__name__).debug('Cad_ParcelTopologyCleanup: g.normalize', exc_info=True)
         return bytes(g.asWkb())
 
     def _polygonal_only(self, geom):
@@ -785,6 +786,7 @@ Obs.: Correções automáticas somente são aceitas quando a geometria resultant
                     ):
                         pairs.add((fid, fid2))
                 except Exception:
+                    logging.getLogger(__name__).debug('Cad_ParcelTopologyCleanup: pairs.add', exc_info=True)
                     continue
         return len(pairs)
 
@@ -1195,6 +1197,7 @@ Obs.: Correções automáticas somente são aceitas quando a geometria resultant
                     # todos os anéis internos são removidos.
                     new_geom = old_geom.removeInteriorRings()
                 except Exception:
+                    logging.getLogger(__name__).debug('Cad_ParcelTopologyCleanup: new_geom = old_geom.removeInteriorRings', exc_info=True)
                     continue
 
                 if (
