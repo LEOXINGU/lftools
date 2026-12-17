@@ -181,6 +181,7 @@ def Ajust2D(vetores, metodo):
             else:
                 raise QgsProcessingException(msg_erro)
 
+    coefficients = np.asarray(X).reshape(-1)
     # Parametros e Função da Transformação
     if metodo == 0:
         a = X[0,0]
@@ -356,7 +357,7 @@ by </span></i><i><span style=""></span></i><i><span
 align="center"><span style="">letrax
 </span><span style="">=</span><span
 style=""> [x]<o:p></o:p></span></p>
-'''.replace('letrax', letra).replace('[x]', str(eval(letra)))
+'''.replace('letrax', letra).replace('[x]', str(coefficients[k]))
 
 
     texto = '''<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
@@ -537,6 +538,7 @@ def AjustVertical(lista, metodo):
             else:
                 raise QgsProcessingException(msg_erro)
 
+    coefficients = np.asarray(X).reshape(-1)
     # Parametros e Função da Transformação
     if metodo == 0:
         a = X
@@ -594,7 +596,7 @@ def AjustVertical(lista, metodo):
         RMSE = 0
 
     # Lista Precisões das Cotas Ajustadas
-    PREC = (np.array(SigmaLa.diagonal())).tolist()
+    PREC = [None] * n if min_pnts_ctrl else np.asarray(SigmaLa.diagonal()).ravel().tolist()
 
     if metodo == 0:
         formula = '''<p class="MsoNormal" style="text-align: center;"
@@ -625,7 +627,7 @@ def AjustVertical(lista, metodo):
 align="center"><span style="">letrax
 </span><span style="">=</span><span
 style=""> [x]<o:p></o:p></span></p>
-'''.replace('letrax', letra).replace('[x]', str(eval(letra)))
+'''.replace('letrax', letra).replace('[x]', str(coefficients[k]))
 
 
     texto = '''<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
@@ -677,7 +679,7 @@ align="center"><b><span style="">''' + str2HTML(tr('Transformation Parameters:',
 <div style="text-align: center;"><b><span style=""
 >''' + str2HTML(tr('Adjustment Reference Variance','Variância a posteriori')) + '''</span></b><span style=""
 > <span style="">&nbsp;</span>=
-</span><span style="">''' + str(round(sigma2[0,0],4)) + '''</span></div>
+</span><span style="">''' + ('—' if min_pnts_ctrl else str(round(sigma2[0,0],4))) + '''</span></div>
 <br>
 <div style="text-align: center;"><b><span style=""
 >''' + str2HTML(tr('Root Mean Square Error (RMSE)','Raiz do Erro Médio Quadrático (REMQ)')) + '''</span></b><span style=""
@@ -726,4 +728,4 @@ align="center"><b><span style="">''' + str2HTML(tr('Transformation Parameters:',
 
     texto = texto.replace('[TABLE]', tabela)
 
-    return COTAS, PREC[0], DELTA, CoordTransf, texto
+    return COTAS, PREC, DELTA, CoordTransf, texto

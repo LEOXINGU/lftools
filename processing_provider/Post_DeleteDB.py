@@ -178,39 +178,13 @@ Obs.:
             context
         )
 
-        # Procurando arquivo psql
-        win64 = 'C:/Program Files (x86)/PostgreSQL/'+version+'/bin'
-        win64d = 'D:/Program Files (x86)/PostgreSQL/'+version+'/bin'
-        win32 = 'C:/Program Files/PostgreSQL/'+version+'/bin'
-        win32d = 'D:/Program Files/PostgreSQL/'+version+'/bin'
-        mac = '/Library/PostgreSQL/'+version+'/bin/'
-        linux = '/usr/lib/postgresql/'+version+'/bin/'
-        if os.path.isdir(win64):
-            os.chdir(win64)
-        elif os.path.isdir(win64d):
-            os.chdir(win64d)
-        elif os.path.isdir(win32):
-            os.chdir(win32)
-        elif os.path.isdir(win32d):
-            os.chdir(win32d)
-        elif os.path.isdir(mac):
-            os.chdir(mac)
-        elif os.path.isdir(linux):
-            os.chdir(linux)
-        else:
-            raise QgsProcessingException(self.tr('Make sure your PostgreSQL version is correct!', 'Verifique se a versão do seu PostgreSQL está correta!'))
-
-        # Renomeando BD
-        file_path = str(Path(Path.home(), "deleted.sql"))
-        arquivo = open(file_path,'w')
-        for item in deleted.split(','):
-            arquivo.write('DROP DATABASE ' + item +';\n')
-        arquivo.close()
-        comando = 'psql -d postgres -U '+user+' -h '+host+' -p '+port+' -f ' + file_path
-        feedback.pushInfo('\n' + self.tr('Command: ','Comando: ') + comando)
         feedback.pushInfo('\n' + self.tr('Starting delete/drop database(s)...', 'Iniciando processo de delete/drop BD...'))
-        result = os.system(comando)
-        os.remove(file_path)
+        from lftools.geocapt import postgres as pg
+        try:
+            statements = ['DROP DATABASE ' + pg.identifier(name) for name in deleted.split(',')]
+            result = pg.run(version, user, host, port, sql=statements)
+        except (ValueError, OSError) as exc:
+            raise QgsProcessingException(str(exc)) from exc
 
         if result==0:
             feedback.pushInfo(self.tr('Operation completed successfully!', 'Operação finalizada com sucesso!'))

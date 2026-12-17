@@ -268,7 +268,10 @@ class CreateGCPfile(QgsProcessingAlgorithm):
 
         if Carregar:
             try:
-                os.popen(filepath)
+                from qgis.PyQt.QtCore import QUrl
+                from qgis.PyQt.QtGui import QDesktopServices
+                if not QDesktopServices.openUrl(QUrl.fromLocalFile(filepath)):
+                    feedback.reportError(filepath)
             except Exception as e:
                 feedback.reportError(f"Failed to open File Explorer: {e}")
 

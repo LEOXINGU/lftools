@@ -138,7 +138,12 @@ class OverviewsJPEG(QgsProcessingAlgorithm):
             self.LEVELS,
             context
         )
-        levels = eval ('[' + levels + ']')
+        try:
+            levels = [int(value) for value in levels.split(',')]
+            if any(value <= 1 for value in levels):
+                raise ValueError()
+        except ValueError as exc:
+            raise QgsProcessingException('2, 4, 8, 16, ...') from exc
 
         # Abrindo imagem e verificando número de bandas
         raster = gdal.OpenEx(RasterIN, gdal.OF_RASTER | gdal.OF_READONLY)

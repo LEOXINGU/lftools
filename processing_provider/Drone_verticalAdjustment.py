@@ -383,7 +383,7 @@ class VerticalAdjustment(QgsProcessingAlgorithm):
         for ind, feat in enumerate(pontos.getFeatures()):
             feature.setGeometry(feat.geometry())
             z_aj = float(COTAS[ind])
-            s_z = float(PREC[ind])
+            s_z = None if PREC[ind] is None else float(PREC[ind])
             d_z = float(DELTA[ind])
             feature.setAttributes(feat.attributes() + [d_z, z_aj, s_z])
             sink.addFeature(feature, QgsFeatureSink.Flag.FastInsert)

@@ -33,6 +33,28 @@ import numpy as np
 import os
 from qgis.PyQt.QtGui import QIcon
 
+def band_expression(text, bands):
+    """Only documented band names, numeric literals and arithmetic operators."""
+    import ast
+    import operator
+    ops = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+           ast.Div: operator.truediv}
+
+    def calculate(node):
+        if isinstance(node, ast.Name):
+            return bands[node.id]
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return float(node.value)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+            val = calculate(node.operand)
+            return -val if isinstance(node.op, ast.USub) else val
+        if isinstance(node, ast.BinOp) and type(node.op) in ops:
+            return ops[type(node.op)](calculate(node.left), calculate(node.right))
+        raise ValueError(text)
+
+    return calculate(ast.parse(text.strip(), mode='eval').body)
+
+
 class BandArithmetic(QgsProcessingAlgorithm):
 
     LOC = QgsApplication.locale()[:2]
@@ -197,7 +219,7 @@ Os operadores suportados são: + , - , * , /'''
         for k in range(n_bands):
             feedback.pushInfo(self.tr('Reading band {}...'.format(k+1), 'Lendo a banda {}...'.format(k+1)))
             dic['b[n]'.replace('[n]', str(k+1))] = image.GetRasterBand(k+1).ReadAsArray().astype('float')
-            expr = expr.replace('b[n]'.replace('[n]', str(k+1)), "dic['b[n]']".replace('[n]', str(k+1)))
+        b1 = dic["b1"]
         if n_bands == 4 and alfa:
             transp = dic['b4'] > 0
         image = None
@@ -207,8 +229,8 @@ Os operadores suportados são: + , - , * , /'''
             feedback.pushInfo(self.tr('Carrying out the calculations...', 'Realizando os cálculos...'))
             if len(lista) == 2:
                 NUM, DEN = lista
-                NUM = eval(NUM)
-                DEN = eval(DEN)
+                NUM = band_expression(NUM, dic)
+                DEN = band_expression(DEN, dic)
                 if n_bands == 4 and alfa:
                     INDICE = -9999*((DEN == 0) | np.logical_not(transp)) + ((DEN != 0) & transp)*(NUM/(DEN + (DEN == 0)*1))
                 else:
@@ -218,7 +240,7 @@ Os operadores suportados são: + , - , * , /'''
                     else:
                         INDICE = -9999*(DEN == 0) + (DEN != 0)*(NUM/(DEN + (DEN == 0)*1))
             elif len(lista) == 1:
-                formula = eval(lista[0])
+                formula = band_expression(lista[0], dic)
                 if n_bands == 4 and alfa:
                     INDICE = -9999*(np.logical_not(transp)) + (transp)*formula
                 else:

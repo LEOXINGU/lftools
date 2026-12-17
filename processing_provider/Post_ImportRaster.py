@@ -318,37 +318,32 @@ class ImportRaster(QgsProcessingAlgorithm):
         )
         copy_param = ' -Y ' if copy_param else ''
 
-        # Preparando parâmetros
-        projection = raster.crs().authid().split(":")[1]
-        projection = ' -s ' + projection + ' '
-        raster_path = raster.dataProvider().dataSourceUri()
-        comando = 'raster2pgsql' + copy_param + projection + tiling + tipo + namecol + ovr + '-I -C -M "'+ raster_path + '" ' + schema +'.'+ table + ' | psql -U '+user+' -d '+database+' -h '+host+' -p '+port
-        feedback.pushInfo('\n' + self.tr('Command: ','Comando: ') + comando)
-
-        # Procurando arquivo psql
-        win64 = 'C:/Program Files (x86)/PostgreSQL/'+version+'/bin'
-        win64d = 'D:/Program Files (x86)/PostgreSQL/'+version+'/bin'
-        win32 = 'C:/Program Files/PostgreSQL/'+version+'/bin'
-        win32d = 'D:/Program Files/PostgreSQL/'+version+'/bin'
-        mac = '/Library/PostgreSQL/'+version+'/bin/'
-        linux = '/usr/lib/postgresql/'+version+'/bin/'
-        if os.path.isdir(win64):
-            os.chdir(win64)
-        elif os.path.isdir(win64d):
-            os.chdir(win64d)
-        elif os.path.isdir(win32):
-            os.chdir(win32)
-        elif os.path.isdir(win32d):
-            os.chdir(win32d)
-        elif os.path.isdir(mac):
-            os.chdir(mac)
-        elif os.path.isdir(linux):
-            os.chdir(linux)
-        else:
-            raise QgsProcessingException(self.tr('Make sure your PostgreSQL version is correct!', 'Verifique se a versão do seu PostgreSQL está correta!'))
-
         feedback.pushInfo('\n' + self.tr('Importing raster into the database...', 'Importando raster para o banco de dados...'))
-        result = os.system(comando)
+        from lftools.geocapt import postgres as pg
+        try:
+            import re
+            args = ['-Y'] if copy_param else []
+            args += ['-s', str(int(raster.crs().authid().split(':')[1]))]
+            if tiling:
+                size = tiling.split()[1]
+                if not re.fullmatch(r'auto|[0-9]+x[0-9]+', size):
+                    raise ValueError(size)
+                args += ['-t',size]
+            args.append(tipo.strip())
+            if namecol:
+                args.append('-F')
+            if ovr:
+                factors = ovr[3:].replace(' ', '')
+                if not re.fullmatch('[0-9]+(,[0-9]+)*', factors):
+                    raise ValueError(factors)
+                args += ['-l',factors]
+            raster_path = raster.dataProvider().dataSourceUri()
+            if raster_path.startswith('-'):
+                raise ValueError(raster_path)
+            args += ['-I','-C','-M',raster_path,pg.identifier(schema)+'.'+pg.identifier(table)]
+            result = pg.run(version, user, host, port, database, raster=args)
+        except (ValueError, OSError) as exc:
+            raise QgsProcessingException(str(exc)) from exc
 
         if result==0:
             feedback.pushInfo(self.tr('Operation completed successfully!', 'Operação finalizada com sucesso!'))
