@@ -105,6 +105,10 @@ from .processing_provider.Vect_LineSequence import LineSequence
 from .processing_provider.Vect_PointsToPolygon import PointsToPolygon
 from .processing_provider.Vect_LinesToPolygon import LinesToPolygon
 from .processing_provider.Gnss_RTKCorrection import RTKCorrection
+from .processing_provider.Gnss_Resources import Resources
+from .processing_provider.Gnss_RinexConverter import RinexConverter
+from .processing_provider.Gnss_PPP import PPP
+from .processing_provider.Gnss_Report import GnssReport
 from .processing_provider.Stat_standardDistance import StandardDistance
 from .processing_provider.Drone_PointCloudAdjust import PointCloudAdjust
 from .processing_provider.Relief_DEM2txt import DEM2txt
@@ -240,6 +244,10 @@ class LFToolsProvider(QgsProcessingProvider):
         self.addAlgorithm(PointsToPolygon())
         self.addAlgorithm(LinesToPolygon())
         self.addAlgorithm(RTKCorrection())
+        self.addAlgorithm(Resources())
+        self.addAlgorithm(RinexConverter())
+        self.addAlgorithm(PPP())
+        self.addAlgorithm(GnssReport())
         self.addAlgorithm(StandardDistance())
         self.addAlgorithm(PointCloudAdjust())
         self.addAlgorithm(DEM2txt())

@@ -39,8 +39,9 @@ from qgis.core import (
 )
 from lftools.geocapt.imgs import Imgs
 from lftools.translations.translate import translate
-from lftools.geocapt.vemos import vemos
-from lftools.geocapt.topogeo import meters2degrees, datetime_decimal_str, str_decimal_to_datetime
+from lftools.geocapt.pos_models import Grid, adjust, available
+from lftools.geocapt.resource_manager import ResourceManager, Cancelled
+from lftools.geocapt.topogeo import datetime_decimal_str, str_decimal_to_datetime
 import codecs
 import math
 import os
@@ -107,7 +108,7 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
                                     'Inscreva-se no curso de GNSS com RTKLib e QGIS') +'</a><br><br>'+ self.tr('Author: Leandro Franca', 'Autor: Leandro França')+'''</b>
                       </p>'''+ social_BW + '''
                     </div>'''
-        return self.tr(self.txt_en, self.txt_pt) + footer
+        return self.tr(self.txt_en, self.txt_pt) + self.tr('<br><br>Use ellipsoidal heights. Enter antenna height only if still included. The CRS labels the input unless an explicit frame conversion is selected. For IGS20 or IGc20 select the source only after checking the orbit product. VEMOS shifts horizontal coordinates to 2000.4 using bilinear interpolation or the nearest node. Z remains ellipsoidal. h_normal uses hgeoHNOR and h_geoid uses EGM or MAPGEO. Outside the grid the derived height is NULL.', '<br><br>Use altitudes geométricas. Desconte a antena apenas se ainda não foi descontada. O SRC identifica as coordenadas de entrada, salvo conversão explícita. Confira o referencial das órbitas no relatório JSON antes de selecionar IGS20 ou IGc20.<br><br>VEMOS reduz a posição horizontal para 2000,4 por interpolação bilinear ou pelo nó mais próximo. Não aplique duas vezes. O Z mantém a altitude geométrica. A grade instalada fornece a altitude normal (h_normal, hgeoHNOR) ou referida ao geoide (h_geoid, EGM ou MAPGEO). Fora da grade, a altitude derivada fica nula.') + footer
 
 
     FILE = 'FILE'
@@ -158,7 +159,7 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
             QgsProcessingParameterCrs(
                 self.CRS,
                 self.tr('CRS', 'SRC'),
-                eval(self.tr("QgsCoordinateReferenceSystem('EPSG:4326')", "QgsCoordinateReferenceSystem('EPSG:4674')"))
+                QgsCoordinateReferenceSystem('EPSG:4674' if self.LOC == 'pt' else 'EPSG:4326')
                 )
             )
 
@@ -176,6 +177,16 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
                 defaultValue= 0
             )
         )
+
+        self.addParameter(QgsProcessingParameterEnum(
+            'SOURCE_FRAME', self.tr('Frame conversion to SIRGAS2000', 'Conversão de referencial para SIRGAS2000'),
+            options=[self.tr('None', 'Nenhum'), 'IGS20 → SIRGAS2000', 'IGc20 → SIRGAS2000'], defaultValue=0))
+        self.models = available(ResourceManager(QgsApplication.qgisSettingsDirPath()))
+        vertical = QgsProcessingParameterEnum(
+            'VERTICAL', self.tr('Installed height model', 'Modelo altimétrico instalado'),
+            options=['—', *self.models], defaultValue='—')
+        vertical.setUsesStaticStrings(True)
+        self.addParameter(vertical)
 
         # Parametros para sigma da base
         self.addParameter(
@@ -273,6 +284,31 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
                   "quality": QMetaType.Type.QString,
                   "h_reduction": QMetaType.Type.Double,
              }
+        source = (None, 'IGS20', 'IGc20')[self.parameterAsEnum(parameters, 'SOURCE_FRAME', context)]
+        model = (None, 'VEMOS2009', 'VEMOS2017', 'VEMOS2022')[model_vel]
+        vertical = self.parameterAsString(parameters, 'VERTICAL', context)
+        vertical = None if vertical in ('', '—') else vertical
+        if (source or model or (vertical and not vertical.startswith('EGM'))) and crs.authid() not in ('EPSG:4674', 'EPSG:4989'):
+            raise QgsProcessingException(self.tr('Select SIRGAS2000 for these corrections.', 'Selecione SIRGAS2000 para estas correções.'))
+        grids = []
+        if vertical:
+            manager = ResourceManager(QgsApplication.qgisSettingsDirPath(), feedback.isCanceled)
+            try:
+                paths = manager.locate(self.models[vertical])
+                if not paths:
+                    raise ValueError(vertical)
+                grids = [Grid(path) for path in paths]
+            except Cancelled:
+                return {}
+            except (KeyError, OSError, ValueError, RuntimeError) as error:
+                raise QgsProcessingException(str(error)) from error
+
+        for name in ('lat_pos lon_pos h_pos epoch_pos epoch_out vel_n vel_e dn_m de_m '
+                     'offset_m h_normal h_geoid sigma_mod sd_n sd_e sd_u sdne sdeu sdun '
+                     'age_s ratio gdop tzd_m dlat_m dlon_m dhgt_m').split():
+            itens[name] = QMetaType.Type.Double
+        for name in ('frame_in', 'vel_model', 'vel_interp', 'alt_model'):
+            itens[name] = QMetaType.Type.QString
         Fields = QgsFields()
         for item in itens:
             Fields.append(QgsField(item, itens[item]))
@@ -291,13 +327,12 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
         quality_dic = {1:'1: fix', 2:'2: float', 3:'3: sbas', 4:'4: dgps', 5: '5: single', 6: '6: ppp'}
 
         # IBGE ou RTKLIB
-        for linha in arq.readlines():
-            break
+        linha = arq.readline()
         arq.close()
-        if linha[0] == '%':
+        if linha.startswith('%'):
             tipo = 'rtklib'
             feedback.pushInfo(self.tr("It's a RTKLIB file!", 'É um arquivo do RTKLIB!'))
-        elif linha[0] == '-':
+        elif linha.startswith('-'):
             tipo = 'ibge'
             feedback.pushInfo(self.tr("It's a IBGE-PPP file!", 'É um arquivo do PPP-IBGE!'))
         else:
@@ -314,6 +349,9 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
             for linha in arq.readlines():
                 if linha.startswith('%'):
                     cabecalho = linha.lower()
+                    if any(marker in cabecalho for marker in ('x-ecef', 'e-baseline', 'orthometric', '/msl')):
+                        coord_format = 'unsupported'
+                        break
                     if 'latitude(deg)' in cabecalho and 'longitude(deg)' in cabecalho:
                         coord_format = 'decimal'
                     elif 'latitude(d' in cabecalho and 'longitude(d' in cabecalho:
@@ -342,7 +380,7 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
                 degrees = float(degrees)
                 minutes = float(minutes)
                 seconds = float(seconds)
-                signal = -1.0 if degrees < 0 else 1.0
+                signal = -1.0 if math.copysign(1, degrees) < 0 else 1.0
                 return degrees + signal * (minutes / 60.0 + seconds / 3600.0)
 
             for k,pnt in enumerate(lista):
@@ -374,7 +412,10 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
                 sigma_z_prop = math.sqrt(sh**2 + sigma_z_base**2)
 
                 dic[k+1] = {'lat': lat, 'lon':lon, 'h': h, 'datahora': datahora, 'quality': quality, 'nsat': nsat,
-                          'slat': sigma_y_prop, 'slon': sigma_x_prop, 'sh':sigma_z_prop   }
+                          'slat': sigma_y_prop, 'slon': sigma_x_prop, 'sh':sigma_z_prop,
+                          'extra': dict(sd_n=slat, sd_e=slon, sd_u=sh,
+                                        **dict(zip(('sdne','sdeu','sdun','age_s','ratio'),
+                                                   map(float, pnt[q_idx+5:q_idx+10]))))}
         elif tipo == 'ibge':
             for linha in arq.readlines():
                 if linha[0:3] == 'FWD':
@@ -383,8 +424,8 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
                     lista += [linha.split(' ')]
             arq.close()
             for k,pnt in enumerate(lista):
-                lat = float(pnt[20]) + (-1 if float(pnt[20]) < 0 else 1)*(float(pnt[21])/60. + float(pnt[22])/3600)
-                lon = float(pnt[23]) + (-1 if float(pnt[23]) < 0 else 1)*(float(pnt[24])/60. + float(pnt[25])/3600)
+                lat = float(pnt[20]) + math.copysign(1, float(pnt[20]))*(float(pnt[21])/60. + float(pnt[22])/3600)
+                lon = float(pnt[23]) + math.copysign(1, float(pnt[23]))*(float(pnt[24])/60. + float(pnt[25])/3600)
                 h = float(pnt[26])
                 ano, mes, dia = pnt[4].split('-')
                 hora, minuto, segundo = pnt[5].split(':')
@@ -401,65 +442,44 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
                 slon = float(pnt[16])
                 sh = float(pnt[17])
                 dic[k+1] = {'lat': lat, 'lon':lon, 'h': h, 'datahora': datahora, 'quality': quality, 'nsat': nsat,
-                          'slat': slat, 'slon': slon, 'sh':sh   }
-        # Salvando os resultados
-        tam = len(lista)
-        total = 100./tam if tam>0 else 0
-        for k, item in enumerate(dic):
-            lat = dic[item]['lat']
-            lon = dic[item]['lon']
-            h = dic[item]['h'] - aa
-            datahora = dic[item]['datahora']
-            quality = dic[item]['quality']
-            nsat = dic[item]['nsat']
-            slat = dic[item]['slat']
-            slon = dic[item]['slon']
-            sh = dic[item]['sh']
-            feat = QgsFeature(Fields)
-            feat['ord'] = item
-            feat['lat'] = lat
-            feat['lon'] = lon
-            feat['h'] = h
-            feat[self.tr("datetime","datahora")] = datahora
-            feat['sigma_x'] = slon
-            feat['sigma_y'] = slat
-            feat['sigma_z'] = sh
-            feat['num_sat'] = nsat
-            feat['quality'] = quality
-            feat['h_reduction'] = aa
-
-            if model_vel > 0 and saida == 0:
-                vlat, vlon = vemos(lat, lon, ['vemos2009','vemos2017','vemos2022'][model_vel-1])
-                delta_tempo = str_decimal_to_datetime(datahora) - str_decimal_to_datetime('2000-04-24 12:00:00')
-                anos = delta_tempo.days/365.25
-                dLat = meters2degrees(vlat*anos, lat, QgsCoordinateReferenceSystem('EPSG:4674'))
-                dLon = meters2degrees(vlon*anos, lat, QgsCoordinateReferenceSystem('EPSG:4674'))
-                lat -= dLat
-                lon -= dLon
-                feat['lat'] = float(lat)
-                feat['lon'] = float(lon)
-
-            if saida == 0:
-                feat.setGeometry(QgsPoint(lon, lat, h))
-                sink.addFeature(feat, QgsFeatureSink.Flag.FastInsert)
+                          'slat': slat, 'slon': slon, 'sh':sh, 'extra': dict(frame_in=pnt[1], sd_n=slat,
+                          sd_e=slon, sd_u=sh, gdop=float(pnt[7]), tzd_m=float(pnt[14]),
+                          dlat_m=float(pnt[10]), dlon_m=float(pnt[11]), dhgt_m=float(pnt[12]))}
+        if not dic:
+            raise QgsProcessingException(self.tr('Unrecognized POS file format!', 'Formato de arquivo POS não reconhecido!'))
+        if tipo == 'ibge' and (source or (model and any(r['extra']['frame_in'] != 'SIRGAS2000' for r in dic.values()))):
+            raise QgsProcessingException(self.tr('Check the frame in the IBGE POS.', 'Confira o referencial do POS do IBGE. Desative a conversão de referencial.'))
+        rows = [len(dic)] if saida else dic
+        outside = nearest = 0
+        for k, item in enumerate(rows):
             if feedback.isCanceled():
                 break
-            feedback.setProgress(int((k+1) * total))
-
-
-        if saida == 1:
-            if model_vel > 0:
-                vlat, vlon = vemos(lat, lon, ['vemos2009','vemos2017','vemos2022'][model_vel-1])
-                delta_tempo = str_decimal_to_datetime(datahora) - str_decimal_to_datetime('2000-04-24 12:00:00')
-                anos = delta_tempo.days/365.25
-                dLat = meters2degrees(vlat*anos, lat, QgsCoordinateReferenceSystem('EPSG:4674'))
-                dLon = meters2degrees(vlon*anos, lat, QgsCoordinateReferenceSystem('EPSG:4674'))
-                lat -= dLat
-                lon -= dLon
-                feat['lat'] = float(lat)
-                feat['lon'] = float(lon)
-            feat.setGeometry(QgsPoint(lon, lat, h))
-            sink.addFeature(feat, QgsFeatureSink.Flag.FastInsert)
+            row = dic[item]
+            try:
+                attrs = adjust(row['lat'], row['lon'], row['h'],
+                               str_decimal_to_datetime(row['datahora']), source, model, vertical, grids)
+            except ValueError as error:
+                raise QgsProcessingException(self.tr('Check frame, epoch and model coverage', 'Verifique o referencial, a época e a cobertura do modelo') + ' — ' + str(error)) from error
+            attrs.update(row['extra'])
+            attrs.update(ord=item, sigma_x=row['slon'], sigma_y=row['slat'], sigma_z=row['sh'],
+                         num_sat=row['nsat'], quality=row['quality'], h_reduction=aa)
+            attrs[self.tr('datetime','datahora')] = row['datahora']
+            for field in ('h', 'h_normal', 'h_geoid'):
+                if field in attrs:
+                    attrs[field] -= aa
+            outside += int(bool(vertical) and attrs.get('offset_m') is None)
+            nearest += int(attrs.get('vel_interp') == 'nearest')
+            feat = QgsFeature(Fields)
+            for field, value in attrs.items():
+                feat[field] = value
+            feat.setGeometry(QgsPoint(attrs['lon'], attrs['lat'], attrs['h']))
+            if not sink.addFeature(feat, QgsFeatureSink.Flag.FastInsert):
+                raise QgsProcessingException(sink.lastError())
+            feedback.setProgress(int(100*(k+1)/len(rows)))
+        if nearest:
+            feedback.pushWarning(self.tr('VEMOS nearest node', 'VEMOS por nó mais próximo') + ' — ' + str(nearest))
+        if outside:
+            feedback.pushWarning(self.tr('Outside grid or NoData', 'Fora da grade ou sem dados') + ' — ' + str(outside))
 
         feedback.pushInfo(self.tr('Operation completed successfully!', 'Operação finalizada com sucesso!'))
         feedback.pushInfo(self.tr('Leandro Franca - Cartographic Engineer', 'Leandro França - Eng Cart'))
