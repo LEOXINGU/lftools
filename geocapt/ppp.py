@@ -307,6 +307,7 @@ def process(manager, obs, folder, local, offline, receiver, height, mask, forwar
                     obs=obs.name, obs_sha256=digest(staged, cancel), products=products,
                     start_gpst=str(start), end_gpst=str(end), antenna=antenna, hen=hen,
                     receiver_antex_requested=receiver, receiver_antex_match=calibrated,
+                    static_pos_sha256=digest(result / static.name, cancel),
                     epochs_q6=n, pos_sha256=digest(pos, cancel), solution=settings['pos1-soltype'],
                     status=('BRDC experimental; broadcast orbits and clocks; no datum transformation'
                             if broadcast else 'experimental; POS native; transformed coordinates in CSV and JSON'))

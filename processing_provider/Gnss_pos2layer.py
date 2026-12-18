@@ -37,11 +37,14 @@ from qgis.core import (
     QgsRuleBasedRenderer,
     QgsSymbol,
 )
-from lftools.geocapt.imgs import Imgs
 from lftools.translations.translate import translate
 from lftools.geocapt.pos_models import Grid, adjust, available
 from lftools.geocapt.resource_manager import ResourceManager, Cancelled
 from lftools.geocapt.topogeo import datetime_decimal_str, str_decimal_to_datetime
+from pathlib import Path
+from qgis.PyQt.QtCore import QUrl
+from lftools.geocapt.imgs import Imgs
+from lftools.geocapt.pos_frame import detect_frame, resolve_conversion
 import codecs
 import math
 import os
@@ -76,40 +79,29 @@ class Pos2layer(QgsProcessingAlgorithm):
     def icon(self):
         return QIcon(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'images/satellite.png'))
 
-    txt_en = '''Loads a GNSS POS file (.pos) as a point layer.
-Compatibility: RTKLIB and IBGE-PPP.
-Types:
-◼️ All processed points
-◼️ Last point
-For relative positioning (RTK/PPK), base station standard deviations may be used to propagate rover coordinate precisions.'''
-
-    txt_pt = '''Carrega um arquivo POS (.pos) de processamento GNSS como camada de pontos.
-Compatibilidade: RTKLIB e IBGE-PPP.
-Tipos:
-◼️ Todos os pontos processados
-◼️ Último ponto
-
-Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base podem ser usados para propagar as precisões das coordenadas do rover.'''
-
     figure = 'images/tutorial/gnss_pos2layer.jpg'
 
     def shortHelpString(self):
-        social_BW = Imgs().social_BW
-        footer = '''<div align="center">
-                      <img src="'''+ os.path.join(os.path.dirname(os.path.dirname(__file__)), self.figure) +'''">
-                      </div>
-                      <div align="left">
-                      <p>
-                      <b><a href="'''+ self.tr('https://portal.geoone.com.br/m/lessons/pvgnss?classId=3644') + '''" target="_blank">'''+ self.tr('Click here to watch a full class on this tool',
-                                    'Clique aqui para assistir uma aula completa sobre esta ferramenta') +'''</a></b>
-                      </p>
-                      <p>
-                      <b><a href="'''+ self.tr('https://geoone.com.br/pvgnss/') + '''" target="_blank">'''+ self.tr('Sign up for the GNSS with RTKLib and QGIS course',
-                                    'Inscreva-se no curso de GNSS com RTKLib e QGIS') +'</a><br><br>'+ self.tr('Author: Leandro Franca', 'Autor: Leandro França')+'''</b>
-                      </p>'''+ social_BW + '''
-                    </div>'''
-        return self.tr(self.txt_en, self.txt_pt) + self.tr('<br><br>Use ellipsoidal heights. Enter antenna height only if still included. The CRS labels the input unless an explicit frame conversion is selected. For IGS20 or IGc20 select the source only after checking the orbit product. VEMOS shifts horizontal coordinates to 2000.4 using bilinear interpolation or the nearest node. Z remains ellipsoidal. h_normal uses hgeoHNOR and h_geoid uses EGM or MAPGEO. Outside the grid the derived height is NULL.', '<br><br>Use altitudes geométricas. Desconte a antena apenas se ainda não foi descontada. O SRC identifica as coordenadas de entrada, salvo conversão explícita. Confira o referencial das órbitas no relatório JSON antes de selecionar IGS20 ou IGc20.<br><br>VEMOS reduz a posição horizontal para 2000,4 por interpolação bilinear ou pelo nó mais próximo. Não aplique duas vezes. O Z mantém a altitude geométrica. A grade instalada fornece a altitude normal (h_normal, hgeoHNOR) ou referida ao geoide (h_geoid, EGM ou MAPGEO). Fora da grade, a altitude derivada fica nula.') + footer
-
+        image = QUrl.fromLocalFile(str(Path(__file__).resolve().parents[1] / self.figure)).toString()
+        lines = [
+            self.tr('Imports a POS file from RTKLIB or IBGE-PPP as a point layer. Select all epochs or just the last point.',
+                    'Importa um arquivo POS do RTKLIB ou IBGE-PPP como camada de pontos. Escolha todas as épocas ou apenas o último ponto.'),
+            '<div align="center"><img src="{}"></div>'.format(image),
+            self.tr('<b>PPP</b><br>Automatic mode reads the source frame from a matching report.json or the POS file. Without metadata, select the source frame only if known. To convert to SIRGAS2000, select EPSG:4674. Use VEMOS only once to reduce horizontal coordinates to epoch 2000.4.',
+                    '<b>PPP</b><br>O modo Automático identifica o referencial de origem pelo report.json correspondente ou pelo próprio POS. Sem metadados, selecione o referencial apenas se souber qual foi usado. Para converter para SIRGAS2000, escolha EPSG:4674. Aplique o VEMOS uma única vez para reduzir a posição horizontal à época 2000,4.'),
+            self.tr('<b>RTK/PPK</b><br>If the base already uses SIRGAS2000 at epoch 2000.4, select None for both frame conversion and VEMOS. Enter the base standard deviations to propagate uncertainty to the rover.',
+                    '<b>RTK/PPK</b><br>Se a base já estiver em SIRGAS2000 na época 2000,4, escolha Nenhum na conversão de referencial e no VEMOS. Informe os desvios-padrão da base para propagar a incerteza às coordenadas do rover.'),
+            self.tr('<b>Heights</b><br>Subtract antenna height only if still included. Z remains ellipsoidal. An optional model adds a normal or geoid-referenced height.',
+                    '<b>Altitudes</b><br>Desconte a altura da antena apenas se ela ainda estiver incluída. O Z mantém a altitude geométrica. Um modelo opcional acrescenta a altitude normal ou referida ao geoide.'),
+            '<b><a href="https://portal.geoone.com.br/m/lessons/pvgnss?classId=3644" target="_blank">{}</a></b>'.format(
+                self.tr('Watch the full lesson on this tool', 'Assista à aula completa sobre esta ferramenta')),
+        ]
+        course = self.tr('Sign up for the GNSS with RTKLib and QGIS course',
+                         'Inscreva-se no curso de GNSS com RTKLib e QGIS')
+        author = self.tr('Author: Leandro Franca', 'Autor: Leandro França')
+        footer = ('<p><b><a href="https://geoone.com.br/pvgnss/" target="_blank">{}</a>'
+                  '<br><br>{}</b></p><div align="center">{}</div>').format(course, author, Imgs().social_BW)
+        return '<p>' + '</p><p>'.join(lines) + '</p>' + footer
 
     FILE = 'FILE'
     TYPE = 'TYPE'
@@ -158,7 +150,7 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
         self.addParameter(
             QgsProcessingParameterCrs(
                 self.CRS,
-                self.tr('CRS', 'SRC'),
+                self.tr('Output CRS', 'SRC da camada de saída'),
                 QgsCoordinateReferenceSystem('EPSG:4674' if self.LOC == 'pt' else 'EPSG:4326')
                 )
             )
@@ -172,15 +164,20 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
         self.addParameter(
             QgsProcessingParameterEnum(
                 self.VEMOS,
-                self.tr('Velocity Model', 'Modelo de Velocidade'),
+                self.tr('Velocity model (PPP)', 'Modelo de velocidades (PPP)'),
                 options = vemos,
                 defaultValue= 0
             )
         )
 
         self.addParameter(QgsProcessingParameterEnum(
-            'SOURCE_FRAME', self.tr('Frame conversion to SIRGAS2000', 'Conversão de referencial para SIRGAS2000'),
-            options=[self.tr('None', 'Nenhum'), 'IGS20 → SIRGAS2000', 'IGc20 → SIRGAS2000'], defaultValue=0))
+            'SOURCE_FRAME', self.tr('Frame conversion to SIRGAS2000 (PPP)', 'Conversão de referencial para SIRGAS2000 (PPP)'),
+            options=[self.tr('None', 'Nenhum'), 'IGS20 → SIRGAS2000', 'IGc20 → SIRGAS2000',
+                     'IGb20 → SIRGAS2000', self.tr('Automatic (detect source frame)', 'Automático (detectar referencial de origem)')], defaultValue=4))
+        metadata = QgsProcessingParameterFile('FRAME_JSON', self.tr('PPP report.json (optional)', 'report.json do PPP (opcional)'),
+                                               fileFilter='JSON (*.json)', optional=True)
+        metadata.setFlags(metadata.flags() | Qgis.ProcessingParameterFlag.Advanced)
+        self.addParameter(metadata)
         self.models = available(ResourceManager(QgsApplication.qgisSettingsDirPath()))
         vertical = QgsProcessingParameterEnum(
             'VERTICAL', self.tr('Installed height model', 'Modelo altimétrico instalado'),
@@ -192,7 +189,7 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
         self.addParameter(
             QgsProcessingParameterNumber(
                 self.SIGMA_X_BASE,
-                self.tr('Base Sigma X (m) - East', 'Sigma Base X (m) - Este'),
+                self.tr('Base sigma X (m) - East (RTK/PPK)', 'Sigma da base X (m) - Este (RTK/PPK)'),
                 type = QgsProcessingParameterNumber.Type.Double,
                 defaultValue = 0,
                 minValue = 0.0,
@@ -203,7 +200,7 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
         self.addParameter(
             QgsProcessingParameterNumber(
                 self.SIGMA_Y_BASE,
-                self.tr('Base Sigma Y (m) - North', 'Sigma Base Y (m) - Norte'),
+                self.tr('Base sigma Y (m) - North (RTK/PPK)', 'Sigma da base Y (m) - Norte (RTK/PPK)'),
                 type = QgsProcessingParameterNumber.Type.Double,
                 defaultValue = 0,
                 minValue = 0.0,
@@ -214,7 +211,7 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
         self.addParameter(
             QgsProcessingParameterNumber(
                 self.SIGMA_Z_BASE,
-                self.tr('Base Sigma Z (m) - Up', 'Sigma Base Z (m) - Altura'),
+                self.tr('Base sigma Z (m) - Up (RTK/PPK)', 'Sigma da base Z (m) - Altura (RTK/PPK)'),
                 type = QgsProcessingParameterNumber.Type.Double,
                 defaultValue = 0,
                 minValue = 0.0,
@@ -284,12 +281,10 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
                   "quality": QMetaType.Type.QString,
                   "h_reduction": QMetaType.Type.Double,
              }
-        source = (None, 'IGS20', 'IGc20')[self.parameterAsEnum(parameters, 'SOURCE_FRAME', context)]
+        selection = (None, 'IGS20', 'IGc20', 'IGb20', 'auto')[self.parameterAsEnum(parameters, 'SOURCE_FRAME', context)]
         model = (None, 'VEMOS2009', 'VEMOS2017', 'VEMOS2022')[model_vel]
         vertical = self.parameterAsString(parameters, 'VERTICAL', context)
         vertical = None if vertical in ('', '—') else vertical
-        if (source or model or (vertical and not vertical.startswith('EGM'))) and crs.authid() not in ('EPSG:4674', 'EPSG:4989'):
-            raise QgsProcessingException(self.tr('Select SIRGAS2000 for these corrections.', 'Selecione SIRGAS2000 para estas correções.'))
         grids = []
         if vertical:
             manager = ResourceManager(QgsApplication.qgisSettingsDirPath(), feedback.isCanceled)
@@ -313,10 +308,6 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
         for item in itens:
             Fields.append(QgsField(item, itens[item]))
 
-        (sink, dest_id) = self.parameterAsSink( parameters, self.OUTPUT, context, Fields, Qgis.WkbType.PointZ, crs)
-        if sink is None:
-            raise QgsProcessingException(self.invalidSinkError(parameters, self.OUTPUT))
-
         arq = codecs.open(caminho, 'r', encoding='utf-8', errors='ignore')
 
         saida = self.parameterAsEnum(
@@ -331,10 +322,10 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
         arq.close()
         if linha.startswith('%'):
             tipo = 'rtklib'
-            feedback.pushInfo(self.tr("It's a RTKLIB file!", 'É um arquivo do RTKLIB!'))
+            feedback.pushInfo(self.tr("RTKLIB file detected.", 'É um arquivo do RTKLIB!'))
         elif linha.startswith('-'):
             tipo = 'ibge'
-            feedback.pushInfo(self.tr("It's a IBGE-PPP file!", 'É um arquivo do PPP-IBGE!'))
+            feedback.pushInfo(self.tr("IBGE-PPP file detected.", 'É um arquivo do PPP-IBGE!'))
         else:
             raise QgsProcessingException(self.tr('Unrecognized POS file format!', 'Formato de arquivo POS não reconhecido!'))
 
@@ -447,8 +438,26 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
                           dlat_m=float(pnt[10]), dlon_m=float(pnt[11]), dhgt_m=float(pnt[12]))}
         if not dic:
             raise QgsProcessingException(self.tr('Unrecognized POS file format!', 'Formato de arquivo POS não reconhecido!'))
-        if tipo == 'ibge' and (source or (model and any(r['extra']['frame_in'] != 'SIRGAS2000' for r in dic.values()))):
-            raise QgsProcessingException(self.tr('Check the frame in the IBGE POS.', 'Confira o referencial do POS do IBGE. Desative a conversão de referencial.'))
+        sirgas_output = crs.authid() in ('EPSG:4674', 'EPSG:4989')
+        manual_json = self.parameterAsFile(parameters, 'FRAME_JSON', context)
+        ibge_frames = {r['extra']['frame_in'] for r in dic.values()} if tipo == 'ibge' else set()
+        try:
+            detected, origin = detect_frame(Path(caminho), Path(manual_json) if manual_json else None, ibge_frames, t=self.tr)
+            source = resolve_conversion(selection, detected, sirgas_output, bool(model or (vertical and not vertical.startswith('EGM'))), tipo == 'ibge', t=self.tr)
+        except (ValueError, OSError) as error:
+            raise QgsProcessingException(self.tr('Check source frame and metadata: ', 'Confira o referencial de origem e os metadados: ') + str(error)) from error
+        if detected:
+            feedback.pushInfo(self.tr('Detected input frame: ', 'Referencial de entrada identificado: ') + detected + ' (' + origin + ')')
+        else:
+            feedback.pushWarning(self.tr('The input frame could not be verified; using the manual selection.', 'Não foi possível verificar o referencial de entrada; usando a seleção manual.'))
+        if source:
+            feedback.pushInfo(source + ' → SIRGAS2000')
+        if (source or model or (vertical and not vertical.startswith('EGM'))) and not sirgas_output:
+            raise QgsProcessingException(self.tr('Select SIRGAS2000 for these corrections.', 'Selecione SIRGAS2000 para estas correções.'))
+        (sink, dest_id) = self.parameterAsSink( parameters, self.OUTPUT, context, Fields, Qgis.WkbType.PointZ, crs)
+        if sink is None:
+            raise QgsProcessingException(self.invalidSinkError(parameters, self.OUTPUT))
+
         rows = [len(dic)] if saida else dic
         outside = nearest = 0
         for k, item in enumerate(rows):
@@ -461,6 +470,8 @@ Para posicionamento relativo (RTK/PPK), os desvios-padrão da estação base pod
             except ValueError as error:
                 raise QgsProcessingException(self.tr('Check frame, epoch and model coverage', 'Verifique o referencial, a época e a cobertura do modelo') + ' — ' + str(error)) from error
             attrs.update(row['extra'])
+            if detected and tipo != 'ibge':
+                attrs['frame_in'] = detected
             attrs.update(ord=item, sigma_x=row['slon'], sigma_y=row['slat'], sigma_z=row['sh'],
                          num_sat=row['nsat'], quality=row['quality'], h_reduction=aa)
             attrs[self.tr('datetime','datahora')] = row['datahora']

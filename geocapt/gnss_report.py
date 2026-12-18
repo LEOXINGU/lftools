@@ -9,6 +9,8 @@ import json
 from osgeo import osr
 from .imgs import lftools_logo
 from .pos_models import adjust
+from .ppp_frames import SIRGAS_SOURCES
+from .pos_frame import canonical, static_matches
 from .resource_manager import Cancelled
 
 Row = namedtuple('Row', 'time lat lon h q ns n e u')
@@ -19,7 +21,7 @@ def angle(parts):
     return copysign(abs(d)+m/60+s/3600, d)
 
 
-def read_pos(path, cancel):
+def read_pos(path, cancel, t=lambda en, pt: en):
     rows, head, digest = [], {}, sha256()
     dms = None
     with path.open('rb') as stream:
@@ -33,7 +35,12 @@ def read_pos(path, cancel):
             if text.startswith('%'):
                 k, sep, v = text[1:].partition(':')
                 if sep:
-                    head[k.lower().strip()] = v.strip()
+                    key = k.lower().strip()
+                    if key in ('frame', 'reference frame', 'coordinate frame'):
+                        key = 'frame'
+                        if canonical(head.get(key)) and canonical(head[key]) != canonical(v):
+                            raise ValueError(t('Conflicting source frames.', 'Referenciais de origem conflitantes.'))
+                    head[key] = v.strip()
                 low = text.lower()
                 if any(tag in low for tag in ('x-ecef', 'e-baseline', 'orthometric','/msl')):
                     raise ValueError('POS: latitude / longitude / h')
@@ -83,7 +90,7 @@ def detect(head):
 
 
 def session(path, manual, cancel, warn, t):
-    rows, head, digest = read_pos(path, cancel)
+    rows, head, digest = read_pos(path, cancel, t)
     meta, fixed = {}, None
     candidates = [manual] if manual else [path.parent / 'processing/report.json', path.with_name('report.json')]
     for file in candidates:
@@ -100,16 +107,16 @@ def session(path, manual, cancel, warn, t):
                 raise ValueError()
             if not all(isinstance(product,dict) for product in data.get('products',{}).values()):
                 raise ValueError()
-            if digest == checksum:
+            if digest == checksum and path.name.lower() != 'static.pos':
                 other = path.with_name('static.pos')
                 if other.is_file() and other != path:
                     try:
-                        matches, _, _ = read_pos(other,cancel)
+                        matches, _, other_hash = read_pos(other,cancel)
                     except (ValueError,OSError):
                         matches=[]
-                    if len(matches)==1 and list(matches[0][1:4])==llh and str(matches[0].time)==data.get('start_gpst'):
+                    if len(matches)==1 and static_matches(other, data, other_hash):
                         fixed = matches[0]
-            elif len(rows)==1 and list(rows[0][1:4])==llh and str(rows[0].time)==data['start_gpst']:
+            elif len(rows)==1 and static_matches(path, data, digest):
                 fixed = rows[0]
                 series = path.with_name('solution.pos')
                 if series.is_file() and series != path:
@@ -287,9 +294,14 @@ def build(path, manual, mode, source, model, vertical, grids, precision, name, l
         raise ValueError('IBGE-PPP · PPP')
     method = ('PPP' if mode in (1,3) else t('Relative','Relativo') if mode in (2,4) else 'GNSS')
     label = method+' · '+(t('Kinematic','Cinemático') if moving else t('Static','Estático'))
-    frame = meta.get('coordinates',{}).get('source') or head.get('frame')
+    frames = {canonical(head.get(key)) for key in ('frame', 'reference frame', 'coordinate frame')}
+    frames.add(canonical(meta.get('coordinates',{}).get('source')))
+    frames.discard(None)
+    if len(frames) > 1:
+        raise ValueError(t('Conflicting source frames.', 'Referenciais de origem conflitantes.'))
+    frame = next(iter(frames), None)
     if source == 'auto':
-        source = frame if frame in ('IGS20','IGc20') and (model or (vertical and not vertical.startswith('EGM'))) else None
+        source = frame if frame in SIRGAS_SOURCES and (model or (vertical and not vertical.startswith('EGM'))) else None
     if source == 'SIRGAS2000':
         if frame and frame!='SIRGAS2000':
             raise ValueError(str(frame)+' ≠ SIRGAS2000')

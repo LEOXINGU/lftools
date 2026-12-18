@@ -3,6 +3,7 @@ from datetime import datetime
 from math import atan2, cos, degrees, floor, hypot, radians, sin, sqrt
 
 FRAMES = ('Native', 'SIRGAS2000', 'ITRF2014')
+SIRGAS_SOURCES = ('IGS20', 'IGb20', 'IGc20')
 VELOCITIES = ('None', 'VEMOS2022', 'VEMOS2017', 'VEMOS2009')
 GRS80 = 298.257222101
 WGS84 = 298.257223563
@@ -50,7 +51,10 @@ def transform(point, source, target, epoch):
     if target == 'SIRGAS2000' and source == 'IGS20' and epoch >= year_fraction(datetime(2022, 11, 27)):
         # IBGE-PPP parameters for the IGS20 realization declared by SP3.
         return [x*(1+0.69e-9)+d for x,d in zip(point, (-0.0048,-0.0019,-0.0069))]
-    if target == 'SIRGAS2000' and source == 'IGc20' and epoch >= 2026+10/365:
+    if target == 'SIRGAS2000' and source == 'IGb20' and epoch >= year_fraction(datetime(2025, 2, 2)):
+        # IBGE-PPP, effective 2025-02-02. cm -> m, ppb -> dimensionless.
+        return [x*(1+0.78e-9)+d for x,d in zip(point, (-0.0045,-0.0016,-0.0072))]
+    if target == 'SIRGAS2000' and source == 'IGc20' and epoch >= year_fraction(datetime(2026, 1, 11)):
         # IBGE-PPP, effective 2026-01-11. cm -> m, ppb -> dimensionless.
         return [x*(1+0.75e-9)+d for x,d in zip(point, (-0.0054,-0.0017,-0.0071))]
     if target == 'ITRF2014' and source in ('IGS20', 'IGb20', 'IGc20'):

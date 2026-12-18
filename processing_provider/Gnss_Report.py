@@ -69,7 +69,7 @@ class GnssReport(QgsProcessingAlgorithm):
                      self.tr('Kinematic PPP','PPP cinemático'),self.tr('Kinematic relative positioning','Relativo cinemático'),
                      self.tr('Other kinematic modes','Outro cinemático')],defaultValue=0))
         self.addParameter(Enum('FRAME',self.tr('Input reference frame','Referencial de entrada'),
-            options=[auto,'SIRGAS2000','IGS20 → SIRGAS2000','IGc20 → SIRGAS2000'],defaultValue=0))
+            options=[auto,'SIRGAS2000','IGS20 → SIRGAS2000','IGc20 → SIRGAS2000','IGb20 → SIRGAS2000'],defaultValue=0))
         self.addParameter(Enum('VEMOS',self.tr('Velocity model','Modelo de velocidades'),
             options=[self.tr('None','Nenhum'),'VEMOS2022','VEMOS2017','VEMOS2009'],defaultValue=0))
         self.models=available(ResourceManager(QgsApplication.qgisSettingsDirPath()))
@@ -94,7 +94,7 @@ class GnssReport(QgsProcessingAlgorithm):
         out=Path(self.parameterAsFileOutput(parameters,'HTML',context))
         extra=self.parameterAsFile(parameters,'JSON',context)
         model=(None,'VEMOS2022','VEMOS2017','VEMOS2009')[option('VEMOS')]
-        frame=('auto','SIRGAS2000','IGS20','IGc20')[option('FRAME')]
+        frame=('auto','SIRGAS2000','IGS20','IGc20','IGb20')[option('FRAME')]
         vertical=string('VERTICAL')
         vertical=None if vertical in ('','—') else vertical
         sigma=self.parameterAsDouble(parameters,'SIGMA',context) if string('SIGMA') else None
