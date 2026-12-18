@@ -52,19 +52,23 @@ try:
                 assert 'descargados' in sample.parameterDefinition('OFFLINE').description()
             print(lang, display, flush=True)
             del sample
+    assert not any(p.name().startswith('WMM') for p in alg.parameterDefinitions())
+    assert '/releases/download/' not in alg.shortHelpString()
+    for url in Resources.PROJECTS.values():
+        assert url in alg.shortHelpString()
     defaults = {p.name() for p in alg.parameterDefinitions() if p.defaultValue()}
     assert defaults == {'INSTALL_ENGINES', 'HGEOHNOR2025_IMBITUBA', 'HGEOHNOR2025_SANTANA',
-                        'EGM96_15MIN', 'WMM2020', 'WMM2025'}, defaults
+                        'EGM96_15MIN'}, defaults
     assert 'RTKLIB-EX 2.5.1' in alg.shortHelpString()
     params = {p.name(): False for p in alg.parameterDefinitions() if p.name() not in ('OFFLINE', 'RTKLIB_ZIP')}
-    params.update(WMM2025=True, OFFLINE=str(Path(sys.argv[1]).resolve()))
+    params.update(EGM96_15MIN=True, OFFLINE=str(Path(sys.argv[1]).resolve()))
     mgr = ResourceManager(profile)
     for field in ('OFFLINE', 'RTKLIB_ZIP'):
         param = alg.parameterDefinition(field)
         if param:
             assert param.flags() & Qgis.ProcessingParameterFlag.Advanced
     if '--engines' in sys.argv:
-        engine_params = dict(params, INSTALL_ENGINES=True, WMM2025=False)
+        engine_params = dict(params, INSTALL_ENGINES=True, EGM96_15MIN=False)
         for step in ('install', 'cache'):
             fb = QgsProcessingFeedback()
             result, ok = alg.run(engine_params, QgsProcessingContext(), fb)
@@ -82,7 +86,7 @@ try:
         from unittest.mock import patch
         with patch('lftools.processing_provider.Gnss_Resources.download',
                    side_effect=AssertionError('Unexpected download in manual mode')):
-            result, ok = alg.run(dict(params, RTKLIB_ZIP=archive, WMM2025=False),
+            result, ok = alg.run(dict(params, RTKLIB_ZIP=archive, EGM96_15MIN=False),
                                  QgsProcessingContext(), fb)
         assert ok, fb.textLog()
         assert len(mgr.manual_rtklib()) == 2
@@ -92,12 +96,12 @@ try:
         if mode == 'online':
             params.pop('OFFLINE')
             params['FORCE'] = True
-        previous = mgr.locate('wmm2025')
+        previous = mgr.locate('egm96_15min')
         feedback = QgsProcessingFeedback()
         result, ok = alg.run(params, QgsProcessingContext(), feedback)
         assert ok, feedback.textLog()
-        current = mgr.locate('wmm2025')
-        assert list(mgr.installed_models()) == ['wmm2025']
+        current = mgr.locate('egm96_15min')
+        assert list(mgr.installed_models()) == ['egm96_15min']
         assert current and (current == previous) == (mode == 'cache')
         print(mode, result, flush=True)
 finally:

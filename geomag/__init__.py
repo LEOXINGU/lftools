@@ -9,11 +9,18 @@ Suggestions for improvements are appreciated.
 
 """
 from datetime import date
+from pathlib import Path
+from hashlib import sha256
 from threading import local
 
 from . import geomag
 
 _state = local()
+# NOAA NCEI / British Geological Survey World Magnetic Model coefficients.
+_CHECKSUMS = {
+    2020: 'e65453b7d2ed34ae30f6f7361aaec403e103c2abf59ee46393bd4c4f880c4fa8',
+    2025: 'dfa8597825af4e0b87ff4198a5b4fb661b3c49f4cd090cd0164e0259b075582f',
+}
 
 
 def installed(day):
@@ -27,26 +34,21 @@ def installed(day):
 def model_for(day):
     """Resolve the verified installation for this date, never extrapolate."""
     from qgis.core import QgsApplication
-    from lftools.geocapt.resource_manager import ResourceManager
     from lftools.translations.translate import translate
     lang = QgsApplication.locale()[:2]
     if not 2020 <= day.year < 2030:
         raise ValueError(translate(('WMM supports dates from 2020 through 2029.',
                                     'O WMM aceita datas de 2020 a 2029.'), lang))
     epoch = 2020 if day.year < 2025 else 2025
-    key = 'wmm' + str(epoch)
-    manager = ResourceManager(QgsApplication.qgisSettingsDirPath())
-    paths = manager.locate(key)
-    if not paths:
-        msg = translate(('Install or reinstall {} in GNSS > Download and install resources.',
-                         'Instale ou reinstale {} em GNSS > Download e instalação de recursos.'), lang)
-        raise ValueError(msg.format(key.upper()))
+    path = Path(__file__).with_name(f'WMM{epoch}.COF')
     # The polynomial workspace is mutable. Do not share it across QGIS threads.
-    if getattr(_state, 'path', None) != paths[0]:
-        model = geomag.GeoMag(paths[0])
+    if getattr(_state, 'path', None) != path:
+        if sha256(path.read_bytes()).hexdigest() != _CHECKSUMS[epoch]:
+            raise ValueError(path.name)
+        model = geomag.GeoMag(path)
         if model.epoch != epoch:
-            raise ValueError(key.upper())
-        _state.model, _state.path = model, paths[0]
+            raise ValueError(path.name)
+        _state.model, _state.path = model, path
     return _state.model
 
 

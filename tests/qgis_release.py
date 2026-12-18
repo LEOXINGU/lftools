@@ -1,4 +1,4 @@
-"""QGIS launcher arguments: extracted lftools directory, installed reference profile."""
+"""QGIS launcher arguments: extracted lftools directory."""
 import gc
 import os
 import sys
@@ -35,7 +35,6 @@ from lftools.processing_provider.Rast_bandArithmetic import band_expression
 from lftools.processing_provider.Relief_DEMdownloader import DEMdownloader
 from qgis.core import QgsExpression
 import hashlib
-import shutil
 
 registry=app.processingRegistry()
 provider=LFToolsProvider()
@@ -45,14 +44,10 @@ try:
     for key in ('resources','rinexconverter','gnssreport','ppp','pos2layer'):
         assert registry.algorithmById('lftools:'+key)
     manager=ResourceManager(profile)
-    origin=ResourceManager(sys.argv[2])
-    assert not geomag.installed(date(2025,1,1))
+    assert not any(key.startswith('wmm') for key in manager.entries)
     for year,ref in [(2020,-1.28),(2025,1.28)]:
-        key='wmm'+str(year)
-        folder=Path(tmp.name)/key
-        folder.mkdir()
-        shutil.copy2(origin.locate(key)[0],folder)
-        manager.install(key,offline=folder)
+        key='WMM'+str(year)
+        assert geomag.installed(date(year,1,1))
         day=date(year,1,1)
         actual=geomag.declination(80,0,0,day)
         assert abs(actual-ref)<.005,(actual,ref)
@@ -84,17 +79,16 @@ try:
         else:
             raise AssertionError()
     if '--online' in sys.argv:
-        entry=manager.entries['wmm2025']['files'][0]
+        entry=manager.entries['egm96_15min']['files'][0]
         content=b''.join(download(entry['url'],entry['size'],fb))
         assert hashlib.sha256(content).hexdigest()==entry['sha256']
-        print('WMM HTTPS SHA-256 OK',flush=True)
+        print('EGM96 HTTPS SHA-256 OK',flush=True)
         url=DEMdownloader.gem15_item_url(-35,-7)
         print(url,flush=True)
         data=b''.join(download(url,8388608,fb,('storage.googleapis.com',)))
         assert b'assets' in data
         print('STAC OK',flush=True)
-    manager.locate('wmm2025')[0].write_bytes(b'invalid')
-    assert not geomag.installed(date(2025,1,1))
+    assert not (profile / 'lftools-resources').exists()
     print('OK',flush=True)
 finally:
     registry.removeProvider(provider)

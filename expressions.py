@@ -324,7 +324,7 @@ def mainAzimuth(geometry, feature, parent):
 @qgsfunction(args='auto', group='LF Tools')
 def magneticdec(lon, lat, h, ano, mes, dia, feature, parent):
     """
-    Returns east-positive magnetic declination in degrees. Enter longitude and latitude in degrees and altitude in feet. Install WMM2020 (2020–2024) or WMM2025 (2025–2029) in GNSS > Download and install resources.
+    Returns east-positive magnetic declination in degrees. Enter longitude and latitude in degrees and altitude in feet. LFTools automatically uses the bundled WMM2020 (2020–2024) or WMM2025 (2025–2029) model.
     <h2>Example usage:</h2>
     <ul>
       <li>magneticdec("lon", "lat", "h", 2022, 5, 31) -> -21.22381</li>

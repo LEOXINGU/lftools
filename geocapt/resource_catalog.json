@@ -366,40 +366,6 @@
       "release": "rtklib-ex-2.5.1",
       "validation": "windows_smoke",
       "version": "2.5.1"
-    },
-    "wmm2020": {
-      "architecture": null,
-      "category": "magnetic",
-      "files": [
-        {
-          "name": "WMM2020.COF",
-          "sha256": "e65453b7d2ed34ae30f6f7361aaec403e103c2abf59ee46393bd4c4f880c4fa8",
-          "size": 4557,
-          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/magnetic-models-v1/WMM2020.COF"
-        }
-      ],
-      "license": "NOAA NCEI public information distribution terms",
-      "platform": null,
-      "release": "magnetic-models-v1",
-      "validation": "structure_checked",
-      "version": "2020"
-    },
-    "wmm2025": {
-      "architecture": null,
-      "category": "magnetic",
-      "files": [
-        {
-          "name": "WMM2025.COF",
-          "sha256": "dfa8597825af4e0b87ff4198a5b4fb661b3c49f4cd090cd0164e0259b075582f",
-          "size": 4554,
-          "url": "https://github.com/LEOXINGU/lftools-resources/releases/download/magnetic-models-v1/WMM2025.COF"
-        }
-      ],
-      "license": "NOAA NCEI public information distribution terms",
-      "platform": null,
-      "release": "magnetic-models-v1",
-      "validation": "structure_checked",
-      "version": "2025"
     }
   }
 }

@@ -24,9 +24,9 @@ files = {'.secrets.baseline','images/LICENSE','__init__.py','LFTools_Dialog.py',
 for name in names:
     path = Path(name)
     if path.parts and path.parts[0] in folders and path.suffix.lower() in {
-            '.py','.png','.jpg','.svg','.json','.qml','.txt','.gpkg'}:
+            '.cof','.py','.png','.jpg','.svg','.json','.qml','.txt','.gpkg'}:
         files.add(name)
-for required in ('geocapt/process.py','geocapt/dem_tiles.json','geocapt/resource_catalog.json','geocapt/network.py',
+for required in ('geomag/WMM2020.COF','geomag/WMM2025.COF','geocapt/process.py','geocapt/dem_tiles.json','geocapt/resource_catalog.json','geocapt/network.py',
                  'images/tutorial/gnss_report.jpg','geocapt/postgres.py'):
     if required not in files:
         raise FileNotFoundError(required)

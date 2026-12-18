@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Preserve the published WMM checksums on all platforms.
+geomag/*.COF -text

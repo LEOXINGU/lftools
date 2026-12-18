@@ -16,11 +16,15 @@ from lftools.translations.translate import translate
 class Resources(QgsProcessingAlgorithm):
     LOC = QgsApplication.locale()[:2]
     ENGINES = (('rtklib-ex', 'RTKLIB-EX 2.5.1'), ('rnxcmp', 'RNXCMP 4.2.0'))
+    PROJECTS = {
+        'rtklib-ex': 'https://github.com/rtklibexplorer/RTKLIB',
+        'rnxcmp': 'https://terras.gsi.go.jp/ja/crx2rnx.html',
+    }
     figure = 'images/tutorial/gnss_resources.jpg'
-    txt_en = ('Installs geodetic and magnetic models and GNSS tools in the current QGIS profile. '
+    txt_en = ('LFTools downloads and installs the selected GNSS programs and grids in the current QGIS profile. The links below are for reference only. '
               'RTKLIB is required only for tools that use convbin or rnx2rtkp. '
               'RNXCMP compresses and restores RINEX observations in Hatanaka format.')
-    txt_pt = ('Instala modelos geodésicos e magnéticos e programas GNSS no perfil atual do QGIS. '
+    txt_pt = ('O LFTools baixa e instala os programas GNSS e as grades selecionadas no perfil atual do QGIS. Os links abaixo são apenas para consulta. '
               'Só as ferramentas que usam convbin ou rnx2rtkp dependem do RTKLIB. '
               'O RNXCMP compacta e restaura observações RINEX no formato Hatanaka.')
 
@@ -45,7 +49,7 @@ class Resources(QgsProcessingAlgorithm):
     def tags(self):
         return ('GeoOne,GNSS,GPS,RTKLIB,RTKLIB-EX,RNXCMP,RINEX,Hatanaka,convbin,rnx2rtkp,'
                 'crx2rnx,rnx2crx,download,baixar,descargar,instalar,install,resources,recursos,'
-                'offline,modelos,models,geoid,geoide,IBGE,hgeoHNOR,MAPGEO,EGM,WMM,magnetismo').split(',')
+                'offline,modelos,models,geoid,geoide,IBGE,hgeoHNOR,MAPGEO,EGM').split(',')
 
     def icon(self):
         return QIcon(str(Path(__file__).resolve().parents[1] / 'images/satellite.png'))
@@ -61,7 +65,7 @@ class Resources(QgsProcessingAlgorithm):
             entry = mgr.engine_entry(engine)
             if entry:
                 lines.append('<a href="{}">{}</a> · {}'.format(
-                    escape(entry['files'][0]['url']), title, ', '.join(entry['commands'])))
+                    escape(self.PROJECTS[engine]), title, ', '.join(entry['commands'])))
             else:
                 lines.append(title + ' — ' + self.tr('unavailable', 'sem pacote compatível'))
         lines.append(self.tr(
@@ -104,7 +108,7 @@ class Resources(QgsProcessingAlgorithm):
                 value = value.replace('.', ',')
             if len(item['files']) > 1:
                 label += self.tr(' + uncertainty', ' + incerteza')
-            default = key in ('egm96_15min', 'wmm2020', 'wmm2025',
+            default = key in ('egm96_15min',
                               'hgeohnor2025_imbituba',
                               'hgeohnor2025_santana')
             self.addParameter(QgsProcessingParameterBoolean(
