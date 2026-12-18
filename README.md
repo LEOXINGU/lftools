@@ -1137,7 +1137,7 @@ Generates a <b>point layer</b> from a coordinate table, whether it comes from a 
 
 ### Download and install resources
 
-Choose the geodetic grids, magnetic models and GNSS programs to install in the current QGIS profile. The installer checks SHA-256 hashes and selects compatible packages for your system. RTKLIB-EX 2.5.1 and RNXCMP 4.2.0 are optional. For offline use, select a local model folder under Advanced. The magneticdec expression selects WMM2020 or WMM2025 by observation date.
+Choose the geodetic grids and GNSS programs to install in the current QGIS profile. The installer checks SHA-256 hashes and selects compatible packages for your system. RTKLIB-EX 2.5.1 and RNXCMP 4.2.0 are optional. For offline use, select a local model folder under Advanced. Both magnetic models are included in LFTools. The magneticdec expression selects WMM2020 or WMM2025 by observation date.
 
 <div align="center">
 <table style="text-align: left; width: 275px;" border="0" cellpadding="0" cellspacing="0">
@@ -3237,7 +3237,7 @@ Aplica a correção da base RTK utilizando coordenadas pós-processadas (por exe
 
 ### Download e instalação de recursos
 
-Escolha as grades geodésicas, os modelos magnéticos e os programas GNSS que deseja instalar no perfil atual do QGIS. O gerenciador verifica os hashes SHA-256 e seleciona pacotes compatíveis com o sistema. RTKLIB-EX 2.5.1 e RNXCMP 4.2.0 são opcionais. Para usar modelos offline, indique uma pasta local nos parâmetros avançados. A expressão magneticdec seleciona o WMM2020 ou o WMM2025 pela data da observação.
+Escolha as grades geodésicas e os programas GNSS que deseja instalar no perfil atual do QGIS. O gerenciador verifica os hashes SHA-256 e seleciona pacotes compatíveis com o sistema. RTKLIB-EX 2.5.1 e RNXCMP 4.2.0 são opcionais. Para usar modelos offline, indique uma pasta local nos parâmetros avançados. Os dois modelos magnéticos já acompanham o LFTools. A expressão magneticdec seleciona o WMM2020 ou o WMM2025 pela data da observação.
 
 <div align="center">
 <table style="text-align: left; width: 275px;" border="0" cellpadding="0" cellspacing="0">
